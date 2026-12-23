@@ -45,7 +45,16 @@
           "locationWhenInUsePermission": "Замдаа таны замаар явах жолооч, зорчигчийг олохын тулд байршлыг ашиглана."
         }
       ],
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false
+          }
+        }
+      ]
     ],
     "scheme": "carpool",
     "experiments": {
