@@ -32,7 +32,12 @@
       "themeColor": "#0F6E56"
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "asyncRoutes": false
+        }
+      ],
       "expo-localization",
       [
         "expo-location",

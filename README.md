@@ -37,6 +37,14 @@ Expo Go дээр түлхүүргүй ажиллана.
 | `npm run lint`      | ESLint                 |
 | `npm run format`    | Prettier-ээр форматлах |
 
+## Вэб хувилбар
+
+```bash
+npm run build:web   # dist/ — дурын static host-ын дэд хавтаснаас нээгдэнэ
+```
+
+Вэбд газрын зургийн оронд энгийн самбар харагдана (`CurrentLocationMap.web.tsx`). Хуудсыг дахин ачаалахад нүүр рүү буцна.
+
 ## Хавтасны бүтэц
 
 ```
