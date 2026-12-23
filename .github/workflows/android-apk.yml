@@ -1,0 +1,59 @@
+# Android APK (тест): Expo prebuild → gradlew assembleRelease (debug keystore-оор гарын үсэг).
+# Бодит Supabase бэкендтэй (mock унтраастай).
+name: Android APK
+
+on:
+  push:
+    branches: [claude/project-thread-5b2l9q]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_USE_MOCK_API: 'false'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Expo prebuild (android)
+        run: npx expo prebuild -p android --no-install
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Rename APK
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/zamdaa-${VERSION}.apk"
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zamdaa-apk
+          path: out/*.apk
+          retention-days: 14
