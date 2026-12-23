@@ -55,20 +55,79 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "out/zamdaa-${VERSION}.apk"
           ls -la out
 
+      # Эмуляторын (x86_64) тест хувилбар — ижил код, өөр CPU.
+      - name: Build x86_64 APK for emulator test
+        working-directory: android
+        run: |
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+          mkdir -p ../out-test
+          cp app/build/outputs/apk/release/app-release.apk ../out-test/zamdaa-x86_64.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: zamdaa-apk
           path: out/*.apk
           retention-days: 14
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zamdaa-apk-x86_64
+          path: out-test/*.apk
+          retention-days: 3
+
+  smoke-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: zamdaa-apk-x86_64
+          path: test-apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Launch app on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: scripts/android-smoke-test.sh test-apk/zamdaa-x86_64.apk mn.carpool.app
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-logcat
+          path: smoke/
+          retention-days: 7
+
+  release:
+    needs: [build, smoke-test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: zamdaa-apk
+          path: out
+
       # Шууд татах нийтийн холбоос (Jagaa зөвшөөрсөн, 2026-12-23):
       # https://github.com/fromjaga/carpool-frontend/releases/download/latest-apk/zamdaa.apk
       - name: Publish latest-apk release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           cp out/*.apk zamdaa.apk
-          NOTES="Замдаа APK, commit ${GITHUB_SHA::7}, $(date -u +'%Y-%m-%d %H:%M UTC'). Тест build (debug keystore)."
+          NOTES="Замдаа APK, commit ${GITHUB_SHA::7}, $(date -u +'%Y-%m-%d %H:%M UTC'). Эмулятор дээр асаалт шалгагдсан. Тест build (debug keystore)."
           if ! gh release view latest-apk >/dev/null 2>&1; then
             gh release create latest-apk --prerelease --title "Замдаа APK (сүүлийн)" --notes "$NOTES" --target "$GITHUB_SHA"
           else
