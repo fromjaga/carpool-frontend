@@ -1,72 +1,44 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import type { Coordinates } from '@/api/types';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { colors } from '@/theme';
 
-// Байршил олдохгүй үед Улаанбаатарын төвийг харуулна.
-const UB_REGION = {
-  latitude: 47.9186,
-  longitude: 106.9176,
-  latitudeDelta: 0.08,
-  longitudeDelta: 0.08,
-};
+import { UB_CENTER, type CurrentLocationMapProps } from './map/types';
 
-export interface CurrentLocationMapProps {
-  /** Газрын зураг дээр дарахад тэр цэгийн координат. */
-  onPressCoordinate?: (coords: Coordinates) => void;
-  /** Сонгосон цэг (жишээ нь очих газар). */
-  marker?: Coordinates | null;
-  /** Нэмэлт тэмдэглэгээнүүд (гэр, ажил, завсрын цэг). */
-  markers?: { key: string; coordinate: Coordinates; title?: string; color?: string }[];
-  /** Зурах шугам (жолоочийн маршрут). */
-  polyline?: Coordinates[];
-}
+export type { CurrentLocationMapProps } from './map/types';
 
-export function CurrentLocationMap({
-  onPressCoordinate,
-  marker,
-  markers,
-  polyline,
-}: CurrentLocationMapProps) {
+type MapImpl = ComponentType<CurrentLocationMapProps & { center: Coordinates; showUser: boolean }>;
+
+// Апп build (APK, dev build) → MapLibre + OpenStreetMap (Google түлхүүр хэрэггүй).
+// Expo Go-д MapLibre native модуль байхгүй тул react-native-maps.
+const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+/* eslint-disable @typescript-eslint/no-require-imports */
+const MapView: MapImpl = isExpoGo
+  ? require('./map/RNMapsView').RNMapsView
+  : require('./map/MapLibreView').MapLibreView;
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+export function CurrentLocationMap(props: CurrentLocationMapProps) {
   const { t } = useTranslation();
   const location = useCurrentLocation();
 
   if (location.status === 'loading') {
     return (
       <View style={styles.center}>
-        <ActivityIndicator />
+        <ActivityIndicator color={colors.primary} />
       </View>
     );
   }
 
-  const region =
-    location.status === 'ready'
-      ? { ...location.coords, latitudeDelta: 0.02, longitudeDelta: 0.02 }
-      : UB_REGION;
-
+  const ready = location.status === 'ready';
   return (
     <View style={styles.container}>
-      <MapView
-        style={StyleSheet.absoluteFill}
-        // iOS дээр Expo Go-д Apple Maps, Android дээр Google Maps.
-        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
-        initialRegion={region}
-        showsUserLocation={location.status === 'ready'}
-        showsMyLocationButton
-        onPress={(e) => onPressCoordinate?.(e.nativeEvent.coordinate)}
-      >
-        {marker && <Marker coordinate={marker} />}
-        {markers?.map((m) => (
-          <Marker key={m.key} coordinate={m.coordinate} title={m.title} pinColor={m.color} />
-        ))}
-        {polyline && polyline.length > 1 && (
-          <Polyline coordinates={polyline} strokeColor={colors.accent} strokeWidth={4} />
-        )}
-      </MapView>
-      {location.status !== 'ready' && (
+      <MapView {...props} center={ready ? location.coords : UB_CENTER} showUser={ready} />
+      {!ready && (
         <View style={styles.banner}>
           <Text style={styles.bannerText}>
             {location.status === 'denied' ? t('location.denied') : t('location.unavailable')}
@@ -87,7 +59,7 @@ const styles = StyleSheet.create({
     right: 12,
     padding: 8,
     borderRadius: 8,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.warningBg,
   },
-  bannerText: { color: colors.text, textAlign: 'center' },
+  bannerText: { color: colors.warningText, textAlign: 'center' },
 });

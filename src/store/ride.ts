@@ -7,11 +7,13 @@ import { safeStorage } from '@/lib/safeStorage';
 // Зорчигчийн нэг аяллын хайлтын урсгал: нүүр → жолооч сонгох → хүсэлт → хүлээх.
 interface RideState {
   pickup: Coordinates | null;
+  /** Суух цэгийн нэр (хаяг). */
+  pickupName: string | null;
   dropoff: Place | null;
   /** Татгалзсан / хугацаа дууссан маршрутуудыг дахин санал болгохгүй. */
   excludedRouteIds: string[];
   selected: RideMatch | null;
-  setSearch: (pickup: Coordinates, dropoff: Place) => void;
+  setSearch: (pickup: Coordinates, dropoff: Place, pickupName?: string | null) => void;
   select: (match: RideMatch | null) => void;
   exclude: (routeId: string) => void;
   reset: () => void;
@@ -19,13 +21,16 @@ interface RideState {
 
 export const useRideStore = create<RideState>((set) => ({
   pickup: null,
+  pickupName: null,
   dropoff: null,
   excludedRouteIds: [],
   selected: null,
-  setSearch: (pickup, dropoff) => set({ pickup, dropoff, excludedRouteIds: [], selected: null }),
+  setSearch: (pickup, dropoff, pickupName = null) =>
+    set({ pickup, dropoff, pickupName, excludedRouteIds: [], selected: null }),
   select: (selected) => set({ selected }),
   exclude: (routeId) => set((s) => ({ excludedRouteIds: [...s.excludedRouteIds, routeId] })),
-  reset: () => set({ pickup: null, dropoff: null, excludedRouteIds: [], selected: null }),
+  reset: () =>
+    set({ pickup: null, pickupName: null, dropoff: null, excludedRouteIds: [], selected: null }),
 }));
 
 // Хадгалсан газар (Гэр, Ажил) — төхөөрөмж дээр хадгална.

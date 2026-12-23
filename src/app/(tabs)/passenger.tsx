@@ -3,44 +3,78 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useReverseGeocode } from '@/api/queries';
 import type { Coordinates, Place } from '@/api/types';
 import { MapWithPanel } from '@/components/MapWithPanel';
-import { Button, Card, Chip, Input, Muted } from '@/components/ui';
+import { PlaceSearch } from '@/components/PlaceSearch';
+import { Button, Card, Chip, Muted } from '@/components/ui';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { useRideStore, useSavedPlaces, type SavedPlaceKey } from '@/store/ride';
 import { colors, font, spacing } from '@/theme';
 
-// Зорчигчийн нүүр: газрын зураг, "Хаашаа явах вэ?", хадгалсан газар (Гэр, Ажил).
+// Зорчигчийн нүүр: газрын зураг дээр очих газраа дарж эсвэл pin-ийг чирж сонгоно.
+// Хаягийн хайлт нь зөвхөн туслах. Хадгалсан газар (Гэр, Ажил).
 export default function PassengerHome() {
   const { t } = useTranslation();
   const location = useCurrentLocation();
   const setSearch = useRideStore((s) => s.setSearch);
   const { places, save } = useSavedPlaces();
   const [dropoff, setDropoff] = useState<Coordinates | null>(null);
-  const [name, setName] = useState('');
+  const [pickedName, setPickedName] = useState<string | null>(null);
+  const [focus, setFocus] = useState<Coordinates | null>(null);
+
+  const here = location.status === 'ready' ? location.coords : undefined;
+  const dropoffName = useReverseGeocode(pickedName ? null : dropoff);
+  const pickupName = useReverseGeocode(here);
+
+  const setPin = (c: Coordinates, name: string | null = null) => {
+    setDropoff(c);
+    setPickedName(name);
+  };
+
+  const name = pickedName ?? dropoffName.data ?? null;
+  const current: Place | null = dropoff
+    ? { name: name ?? t('passenger.pinned'), coordinates: dropoff }
+    : null;
 
   const go = (place: Place) => {
-    if (location.status !== 'ready') return;
-    setSearch(location.coords, place);
+    if (!here) return;
+    setSearch(here, place, pickupName.data ?? null);
     router.push('/ride/drivers');
   };
 
-  const current: Place | null = dropoff
-    ? { name: name.trim() || t('passenger.pinned'), coordinates: dropoff }
-    : null;
-
   const onSaved = (key: SavedPlaceKey) => {
     const place = places[key];
-    if (place) go(place);
-    else if (current) save(key, { ...current, name: t(`places.${key}`) });
+    if (place) {
+      setPin(place.coordinates, place.name);
+      setFocus(place.coordinates);
+    } else if (current) save(key, current);
   };
 
   return (
-    <MapWithPanel mapProps={{ onPressCoordinate: setDropoff, marker: dropoff }}>
+    <MapWithPanel mapProps={{ onPressCoordinate: (c) => setPin(c), marker: dropoff, focus }}>
       <ScrollView contentContainerStyle={styles.panel} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>{t('passenger.whereTo')}</Text>
-        <Input placeholder={t('passenger.destination')} value={name} onChangeText={setName} />
-        <Muted>{dropoff ? t('passenger.dropoffSet') : t('passenger.tapMap')}</Muted>
+        <PlaceSearch
+          placeholder={t('search.placeholder')}
+          near={here}
+          onSelect={(p) => {
+            setPin(p.coordinates, p.name);
+            setFocus(p.coordinates);
+          }}
+        />
+
+        {current ? (
+          <Card style={styles.picked}>
+            <Text style={styles.pickedLabel}>{t('passenger.destinationLabel')}</Text>
+            <Text style={styles.pickedName}>
+              {dropoffName.isFetching && !pickedName ? t('search.locating') : current.name}
+            </Text>
+            <Muted>{t('passenger.dragHint')}</Muted>
+          </Card>
+        ) : (
+          <Muted>{t('passenger.tapMap')}</Muted>
+        )}
 
         <View style={styles.chips}>
           {(['home', 'work'] as const).map((key) => (
@@ -65,7 +99,7 @@ export default function PassengerHome() {
 
         <Button
           title={t('passenger.findDrivers')}
-          disabled={!current || location.status !== 'ready'}
+          disabled={!current || !here}
           onPress={() => current && go(current)}
         />
       </ScrollView>
@@ -76,6 +110,9 @@ export default function PassengerHome() {
 const styles = StyleSheet.create({
   panel: { padding: spacing.md },
   heading: { fontSize: 18, fontWeight: font.medium, color: colors.text, marginBottom: spacing.sm },
+  picked: { backgroundColor: colors.primaryLight, borderColor: colors.primaryLight },
+  pickedLabel: { fontSize: font.small, color: colors.primary },
+  pickedName: { fontSize: font.large, fontWeight: font.medium, color: colors.text },
   chips: { flexDirection: 'row', gap: spacing.sm, marginVertical: spacing.sm },
   warn: { backgroundColor: colors.warningBg, borderColor: colors.warningBg },
   warnText: { color: colors.warningText },

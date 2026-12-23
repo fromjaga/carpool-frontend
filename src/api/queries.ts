@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { reverseGeocode, searchPlaces } from './geocode';
+
 import {
   authApi,
   bookingsApi,
@@ -13,6 +15,7 @@ import {
 } from './endpoints';
 import type {
   BookingStatus,
+  Coordinates,
   CreateRatingInput,
   TripStatus,
   PaymentMethod,
@@ -222,5 +225,32 @@ export function useCreateRating() {
   return useMutation({
     mutationFn: (input: CreateRatingInput) => ratingsApi.create(input),
     onSuccess: (_d, v) => queryClient.setQueryData(['rated', v.bookingId], true),
+  });
+}
+
+// ----- Хаяг (OpenStreetMap Nominatim) -----
+const round = (n: number) => Math.round(n * 1e4) / 1e4;
+
+/** Цэгийн хаягийн нэр (~10 м нарийвчлалаар кэшлэнэ). */
+export function useReverseGeocode(coords: Coordinates | null | undefined) {
+  const key = coords ? [round(coords.latitude), round(coords.longitude)] : null;
+  return useQuery({
+    queryKey: ['reverse', key],
+    queryFn: () => reverseGeocode(coords!),
+    enabled: Boolean(coords),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+/** Хаягаар хайх (debounce-ыг дуудагч хийнэ). */
+export function usePlaceSearch(query: string, near?: Coordinates) {
+  const q = query.trim();
+  return useQuery({
+    queryKey: ['place-search', q],
+    queryFn: () => searchPlaces(q, near),
+    enabled: q.length >= 3,
+    staleTime: 5 * 60_000,
+    retry: false,
   });
 }

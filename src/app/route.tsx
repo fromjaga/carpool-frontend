@@ -3,10 +3,19 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { useCreateRoute, useMyRoutes, useMyVehicles, useSetRouteActive } from '@/api/queries';
+import {
+  useCreateRoute,
+  useMyRoutes,
+  useMyVehicles,
+  useReverseGeocode,
+  useSetRouteActive,
+} from '@/api/queries';
 import type { Coordinates, Weekday } from '@/api/types';
+import type { MapMarker } from '@/components/map/types';
 import { MapWithPanel } from '@/components/MapWithPanel';
+import { PlaceSearch } from '@/components/PlaceSearch';
 import { Button, Chip, Input, Stepper, Title } from '@/components/ui';
+import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { colors, spacing } from '@/theme';
 
 type PickMode = 'home' | 'work' | 'waypoint';
@@ -32,6 +41,10 @@ export default function RouteScreen() {
   const [seats, setSeats] = useState(3);
   const [price, setPrice] = useState('3000');
   const [weekdays, setWeekdays] = useState<Weekday[]>([1, 2, 3, 4, 5]);
+  const [focus, setFocus] = useState<Coordinates | null>(null);
+  const location = useCurrentLocation();
+  const homeName = useReverseGeocode(home);
+  const workName = useReverseGeocode(work);
 
   const activeVehicles = vehicles.data?.filter((v) => v.is_active) ?? [];
   // Сонгоогүй бол эхний идэвхтэй машин.
@@ -76,7 +89,9 @@ export default function RouteScreen() {
     createRoute.mutate(
       {
         vehicleId: vehicle.id,
-        title: title.trim() || undefined,
+        title:
+          title.trim() ||
+          (homeName.data && workName.data ? `${homeName.data} → ${workName.data}` : undefined),
         path,
         departTime,
         seats: seatsNum,
@@ -97,14 +112,51 @@ export default function RouteScreen() {
       days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => a - b),
     );
 
-  const markers = [
-    home && { key: 'home', coordinate: home, title: t('driver.home'), color: 'green' },
-    work && { key: 'work', coordinate: work, title: t('driver.work'), color: 'red' },
-    ...waypoints.map((c, i) => ({ key: `wp${i}`, coordinate: c, color: 'orange' })),
-  ].filter(Boolean) as { key: string; coordinate: Coordinates; title?: string; color?: string }[];
+  const markers: MapMarker[] = [
+    ...(home
+      ? [
+          {
+            key: 'home',
+            coordinate: home,
+            title: t('driver.home'),
+            color: colors.primary,
+            draggable: true,
+          },
+        ]
+      : []),
+    ...(work
+      ? [
+          {
+            key: 'work',
+            coordinate: work,
+            title: t('driver.work'),
+            color: colors.error,
+            draggable: true,
+          },
+        ]
+      : []),
+    ...waypoints.map((c, i) => ({
+      key: `wp${i}`,
+      coordinate: c,
+      color: colors.star,
+      draggable: true,
+    })),
+  ];
+
+  // Pin чирж дуусахад тухайн цэгийг шинэчилнэ.
+  const onMarkerDragEnd = (key: string, c: Coordinates) => {
+    if (key === 'home') setHome(c);
+    else if (key === 'work') setWork(c);
+    else {
+      const i = Number(key.slice(2));
+      setWaypoints((w) => w.map((p, j) => (j === i ? c : p)));
+    }
+  };
 
   return (
-    <MapWithPanel mapProps={{ onPressCoordinate: onMapPress, markers, polyline: path }}>
+    <MapWithPanel
+      mapProps={{ onPressCoordinate: onMapPress, markers, onMarkerDragEnd, polyline: path, focus }}
+    >
       <Stack.Screen options={{ headerShown: true }} />
       <ScrollView contentContainerStyle={styles.panel} keyboardShouldPersistTaps="handled">
         <Title>{t('driver.title')}</Title>
@@ -121,6 +173,26 @@ export default function RouteScreen() {
           ))}
           <Chip label={t('driver.clear')} onPress={clearPoints} />
         </View>
+        <PlaceSearch
+          placeholder={t('search.forMode', { mode: t(`driver.${mode}`) })}
+          near={location.status === 'ready' ? location.coords : undefined}
+          onSelect={(p) => {
+            onMapPress(p.coordinates);
+            setFocus(p.coordinates);
+          }}
+        />
+        {home && (
+          <Text style={styles.point}>
+            <Text style={{ color: colors.primary }}>● </Text>
+            {t('driver.home')}: {homeName.data ?? '…'}
+          </Text>
+        )}
+        {work && (
+          <Text style={styles.point}>
+            <Text style={{ color: colors.error }}>● </Text>
+            {t('driver.work')}: {workName.data ?? '…'}
+          </Text>
+        )}
         <Text style={styles.muted}>{t('driver.pointsHint', { count: waypoints.length })}</Text>
 
         <Text style={styles.label}>{t('driver.vehicle')}</Text>
@@ -218,6 +290,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   flex: { flex: 1 },
+  point: { color: colors.text, marginBottom: spacing.xs },
   ok: { color: colors.primary },
   error: { color: colors.danger },
 });

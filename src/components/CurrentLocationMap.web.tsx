@@ -5,7 +5,7 @@ import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { colors, font, radius, spacing } from '@/theme';
 
 import { Logo } from './Logo';
-import type { CurrentLocationMapProps } from './CurrentLocationMap';
+import type { CurrentLocationMapProps } from './map/types';
 
 // Вэб хувилбар: react-native-maps вэбд ажиллахгүй тул газрын зургийн оронд энгийн самбар.
 // Дарахад одоогийн байршлаас бага зэрэг зайтай цэгийг "сонгосон" гэж үзнэ (туршилтад).

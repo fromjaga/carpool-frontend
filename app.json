@@ -44,7 +44,8 @@
         {
           "locationWhenInUsePermission": "Замдаа таны замаар явах жолооч, зорчигчийг олохын тулд байршлыг ашиглана."
         }
-      ]
+      ],
+      "@maplibre/maplibre-react-native"
     ],
     "scheme": "carpool",
     "experiments": {

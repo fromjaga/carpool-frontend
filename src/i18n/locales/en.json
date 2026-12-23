@@ -51,7 +51,9 @@
     "requested": "Request sent",
     "whereTo": "Where to?",
     "pinned": "Pinned point",
-    "findDrivers": "Find drivers"
+    "findDrivers": "Find drivers",
+    "destinationLabel": "Destination",
+    "dragHint": "Drag the pin or tap the map to adjust."
   },
   "driver": {
     "title": "Register route",
@@ -65,7 +67,7 @@
     "work": "Work",
     "waypoint": "Waypoint",
     "clear": "Clear",
-    "pointsHint": "Add waypoints along your road for better matches ({{count}} added).",
+    "pointsHint": "Drag pins to adjust. Add waypoints along your road for better matches ({{count}}).",
     "vehicle": "Vehicle",
     "routeTitle": "Route name (optional)",
     "days": "Days",
@@ -249,5 +251,12 @@
     "rating": "Rating",
     "withdraw": "Withdraw to bank",
     "soon": "Coming soon"
+  },
+  "search": {
+    "placeholder": "Search address (helper)",
+    "forMode": "Search {{mode}} address",
+    "error": "Address search failed. Tap the map to choose.",
+    "empty": "No results",
+    "locating": "Finding the address…"
   }
 }

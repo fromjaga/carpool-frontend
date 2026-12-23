@@ -14,7 +14,7 @@ import { colors, font, spacing } from '@/theme';
 // Хүсэлт илгээх: маршрут, цаг, үнэ, төлбөр (QPay / Бэлэн).
 export default function RequestScreen() {
   const { t } = useTranslation();
-  const { selected, pickup, dropoff } = useRideStore();
+  const { selected, pickup, pickupName, dropoff } = useRideStore();
   const [method, setMethod] = useState<PaymentMethod>('qpay');
   const [seats, setSeats] = useState(1);
   const request = useRequestBooking();
@@ -31,7 +31,7 @@ export default function RequestScreen() {
         seats,
         pickup,
         dropoff: dropoff.coordinates,
-        pickupAddress: t('ride.myLocation'),
+        pickupAddress: pickupName ?? t('ride.myLocation'),
         dropoffAddress: dropoff.name,
       },
       {
@@ -58,7 +58,7 @@ export default function RequestScreen() {
           </Card>
 
           <Card>
-            <Text style={styles.route}>● {t('ride.myLocation')}</Text>
+            <Text style={styles.route}>● {pickupName ?? t('ride.myLocation')}</Text>
             <Text style={styles.routeLine}>│</Text>
             <Text style={styles.route}>◆ {dropoff.name}</Text>
           </Card>
