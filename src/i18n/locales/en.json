@@ -140,8 +140,27 @@
     },
     "confirmCash": "Received ₮{{amount}} cash",
     "payQpay": "Pay ₮{{amount}} with QPay",
-    "invoice": "QPay invoice (test):",
-    "checkQpay": "Check payment",
-    "notYetPaid": "Payment not received yet"
+    "invoice": "QPay invoice, ₮{{amount}}:",
+    "waitingQpay": "Waiting for payment…",
+    "mockPay": "Test payment (mock)",
+    "payCash": "Pay ₮{{amount}} in cash",
+    "payDriverCash": "Give the driver ₮{{amount}} in cash. The driver will confirm.",
+    "waitingPassengerCash": "The passenger hasn't registered a cash payment yet.",
+    "paidOk": "Paid"
+  },
+  "profile": {
+    "title": "Profile",
+    "onboardingTitle": "Complete your profile",
+    "onboardingHint": "Drivers and passengers need a name and phone to reach each other.",
+    "fullName": "Name",
+    "phone": "Phone (99112233)",
+    "role": "I mostly",
+    "roles": {
+      "passenger": "Ride",
+      "driver": "Drive",
+      "both": "Both"
+    },
+    "save": "Save",
+    "saved": "Saved"
   }
 }

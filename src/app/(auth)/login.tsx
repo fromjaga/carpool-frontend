@@ -34,9 +34,11 @@ export default function LoginScreen() {
   const passwordOk = password.length >= MIN_PASSWORD;
   const canSubmit = emailOk && (mode === 'reset' || passwordOk) && !busy;
 
-  const enter = (session: Session) => {
+  const enter = (session: Session, isNewUser = false) => {
     signInStore(session);
-    router.replace(role === 'driver' ? '/driver' : '/passenger');
+    // Шинэ хэрэглэгч эхлээд нэр, утсаа оруулна.
+    if (isNewUser) router.replace({ pathname: '/profile', params: { onboarding: '1' } });
+    else router.replace(role === 'driver' ? '/driver' : '/passenger');
   };
 
   const switchMode = (next: Mode) => {
@@ -50,10 +52,10 @@ export default function LoginScreen() {
   const onSubmit = () => {
     const creds = { email: email.trim(), password, role };
     setNotice(null);
-    if (mode === 'signIn') signIn.mutate(creds, { onSuccess: enter });
+    if (mode === 'signIn') signIn.mutate(creds, { onSuccess: (session) => enter(session) });
     else if (mode === 'signUp')
       signUp.mutate(creds, {
-        onSuccess: (session) => (session ? enter(session) : setNotice(t('auth.checkEmail'))),
+        onSuccess: (session) => (session ? enter(session, true) : setNotice(t('auth.checkEmail'))),
       });
     else resetPassword.mutate(creds.email, { onSuccess: () => setNotice(t('auth.resetSent')) });
   };

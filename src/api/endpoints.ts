@@ -17,8 +17,12 @@ import {
   type CreateDriverRouteInput,
   type CreateVehicleInput,
   type DriverRoute,
+  type MyProfile,
   type Payment,
+  type PaymentMethod,
+  type QpayCheck,
   type QpayInvoice,
+  type UpdateProfileInput,
   type Profile,
   type RequestBookingInput,
   type RideMatch,
@@ -124,7 +128,7 @@ export const ridesApi = {
 export const bookingsApi = {
   request: async (input: RequestBookingInput): Promise<Booking> => {
     const seats = input.seats ?? 1;
-    if (env.useMockApi) return mockApi.requestBooking(input.match, seats);
+    if (env.useMockApi) return mockApi.requestBooking(input.match, seats, input.paymentMethod);
     const { data, error } = await requireSupabase().rpc('request_booking', {
       p_route_id: input.match.route_id,
       p_trip_date: input.match.trip_date,
@@ -135,6 +139,7 @@ export const bookingsApi = {
       p_seats: seats,
       p_pickup_address: input.pickupAddress ?? null,
       p_dropoff_address: input.dropoffAddress ?? null,
+      p_payment_method: input.paymentMethod,
     });
     if (error) throw error;
     return data as Booking;
@@ -269,28 +274,73 @@ export const routesApi = {
 };
 
 export const paymentsApi = {
-  /** Жолооч бэлэн мөнгө авснаа баталгаажуулна → payments хүснэгтэд тэмдэглэнэ. */
-  confirmCash: async (booking: Booking): Promise<void> => {
-    if (env.useMockApi) return mockApi.recordPayment(booking.id, 'cash');
-    const me = currentUserId();
-    const { error } = await requireSupabase()
-      .from('payments')
-      .insert({
-        booking_id: booking.id,
-        payer_id: booking.passenger_id,
-        payee_id: me,
-        amount: booking.price,
-        method: 'cash' satisfies Payment['method'],
-        recorded_by: me,
-      });
+  /** Зорчигч төлбөр үүсгэнэ (захиалга accepted/picked_up/completed үед). Бэлэн → pending. */
+  create: async (bookingId: string, method: PaymentMethod): Promise<Payment> => {
+    if (env.useMockApi) return mockApi.createPayment(bookingId, method);
+    const { data, error } = await requireSupabase().rpc('create_payment', {
+      p_booking_id: bookingId,
+      p_method: method,
+    });
+    if (error) throw error;
+    return data as Payment;
+  },
+
+  /** Жолооч бэлэн мөнгө авснаа баталгаажуулна → paid. */
+  confirmCash: async (paymentId: string): Promise<void> => {
+    if (env.useMockApi) return mockApi.markPaid(paymentId);
+    const { error } = await requireSupabase().rpc('confirm_cash_payment', {
+      p_payment_id: paymentId,
+    });
     if (error) throw error;
   },
 
-  // TODO(backend): QPay нэхэмжлэх үүсгэх, төлөлт шалгах RPC/Edge Function нэмэгдмэгц солино.
-  // Одоогоор бодит холболттой үед ч mock.
-  createQpayInvoice: (bookingId: string, amount: number): Promise<QpayInvoice> =>
-    mockApi.createQpayInvoice(bookingId, amount),
+  /** QPay нэхэмжлэх; хүлээгдэж буй нэхэмжлэх байвал түүнийг буцаана. */
+  createQpayInvoice: async (bookingId: string): Promise<QpayInvoice> => {
+    if (env.useMockApi) return mockApi.createQpayInvoice(bookingId);
+    const { data, error } = await requireSupabase().rpc('create_qpay_invoice', {
+      p_booking_id: bookingId,
+    });
+    if (error) throw error;
+    const row = (data as QpayInvoice[] | null)?.[0];
+    if (!row) throw new Error('Нэхэмжлэх үүссэнгүй');
+    return row;
+  },
 
-  checkQpayInvoice: (invoiceId: string): Promise<'pending' | 'paid'> =>
-    mockApi.checkQpayInvoice(invoiceId),
+  checkQpayPayment: async (bookingId: string): Promise<QpayCheck | null> => {
+    if (env.useMockApi) return mockApi.checkQpayPayment(bookingId);
+    const { data, error } = await requireSupabase().rpc('check_qpay_payment', {
+      p_booking_id: bookingId,
+    });
+    if (error) throw error;
+    return (data as QpayCheck[] | null)?.[0] ?? null;
+  },
+
+  /** Зөвхөн бэкенд QPay mock горимд байх үед (хөгжүүлэлт) төлөлтийг дуурайна. */
+  mockQpayPay: async (paymentId: string): Promise<void> => {
+    if (env.useMockApi) return mockApi.markPaid(paymentId);
+    const { error } = await requireSupabase().rpc('mock_qpay_pay', { p_payment_id: paymentId });
+    if (error) throw error;
+  },
+};
+
+export const profileApi = {
+  me: async (): Promise<MyProfile> => {
+    if (env.useMockApi) return mockApi.myProfile();
+    const { data, error } = await requireSupabase().rpc('my_profile');
+    if (error) throw error;
+    return data as MyProfile;
+  },
+
+  /** undefined талбарыг null-оор илгээнэ → бэкенд өөрчлөхгүй. */
+  update: async (input: UpdateProfileInput): Promise<MyProfile> => {
+    if (env.useMockApi) return mockApi.updateMyProfile(input);
+    const { data, error } = await requireSupabase().rpc('update_my_profile', {
+      p_full_name: input.fullName ?? null,
+      p_phone: input.phone ?? null,
+      p_role: input.role ?? null,
+      p_avatar_url: null,
+    });
+    if (error) throw error;
+    return data as MyProfile;
+  },
 };

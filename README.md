@@ -49,6 +49,7 @@ src/
     (tabs)/trips        # Аялал
     trip/[id].tsx       # Захиалгын дэлгэрэнгүй
     vehicles.tsx        # Машин бүртгэх
+    profile.tsx         # Профайл: нэр, утас, үүрэг (бүртгүүлсний дараа нээгдэнэ)
   api/                  # fetch клиент, төрлүүд, endpoint-ууд, mock, React Query хукууд
   components/           # Газрын зураг, түр UI
   config/env.ts         # Орчны хувьсагч
@@ -63,7 +64,7 @@ src/
 ## Тэмдэглэл
 
 - Нууц үг сэргээх холбоос `carpool://reset-password` руу буцна — Supabase Auth-ийн Redirect URLs-д нэмэх хэрэгтэй.
-- Төлбөр: зорчигч QPay эсвэл бэлэн сонгоно; бэлнийг жолооч апп дээр баталгаажуулна (`payments` хүснэгт). QPay одоогоор mock (`src/api/endpoints.ts` → `paymentsApi`).
+- Төлбөр: захиалахдаа QPay эсвэл бэлэн сонгоно (`request_booking`). Захиалга зөвшөөрөгдсөний дараа зорчигч төлнө: бэлнийг жолооч `confirm_cash_payment`-аар баталгаажуулна, QPay нь `create_qpay_invoice` → `check_qpay_payment` (5 сек тутам шалгана). Бэкенд QPay mock горимд байхад "Туршилтаар төлөх" товч гарна.
 
 - UI түр зуурынх — эцсийн дизайныг Дизайнер өгнө.
 - API замууд (`src/api/endpoints.ts`) түр; бэкенд баталмагц тааруулна.

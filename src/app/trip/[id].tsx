@@ -1,22 +1,22 @@
+import * as Linking from 'expo-linking';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { paymentStatus } from '@/api/payment';
 import {
   useBookingContact,
-  useCheckQpayInvoice,
   useConfirmCash,
+  useCreatePayment,
   useCreateQpayInvoice,
   useIncomingBookings,
+  useMockQpayPay,
   useMyBookings,
+  useQpayStatus,
   useSetBookingStatus,
 } from '@/api/queries';
-import type { BookingStatus } from '@/api/types';
-import { Button } from '@/components/ui';
+import { isMockQpay, type BookingStatus, type PaymentMethod } from '@/api/types';
+import { Button, Chip } from '@/components/ui';
 import { useAuthStore } from '@/store/auth';
-import { usePaymentChoiceStore } from '@/store/payment';
 import { colors, spacing } from '@/theme';
 
 // Жолоочийн хийж болох дараагийн төлөв.
@@ -25,6 +25,9 @@ const DRIVER_NEXT: Partial<Record<BookingStatus, BookingStatus[]>> = {
   accepted: ['picked_up'],
   picked_up: ['completed'],
 };
+
+// Төлбөр үүсгэж болох захиалгын төлөвүүд (бэкендийн create_payment-ийн дагуу).
+const PAYABLE: BookingStatus[] = ['accepted', 'picked_up', 'completed'];
 
 // Захиалгын дэлгэрэнгүй: төлөв, холбоо барих, төлбөр (QPay / бэлэн).
 export default function TripDetailScreen() {
@@ -36,14 +39,16 @@ export default function TripDetailScreen() {
   const booking = mine.data?.find((b) => b.id === id) ?? incoming.data?.find((b) => b.id === id);
   const isDriver = Boolean(booking && booking.trip?.driver_id === userId);
 
-  const isActive = booking && ['accepted', 'picked_up', 'completed'].includes(booking.status);
+  const isActive = booking && ['accepted', 'picked_up'].includes(booking.status);
   const contact = useBookingContact(id, Boolean(isActive));
   const setStatus = useSetBookingStatus();
+  const createPayment = useCreatePayment();
   const confirmCash = useConfirmCash();
   const createInvoice = useCreateQpayInvoice();
-  const checkInvoice = useCheckQpayInvoice();
-  const [invoiceChecked, setInvoiceChecked] = useState<'pending' | 'paid' | null>(null);
-  const chosenMethod = usePaymentChoiceStore((s) => s.methods[id]);
+  const mockPay = useMockQpayPay();
+
+  const pendingQpay = booking?.payments.find((p) => p.method === 'qpay' && p.status === 'pending');
+  const qpayStatus = useQpayStatus(id, Boolean(pendingQpay) || Boolean(createInvoice.data));
 
   if (!booking) {
     return (
@@ -56,12 +61,29 @@ export default function TripDetailScreen() {
     );
   }
 
-  const paid = paymentStatus(booking) === 'paid';
+  const paid = booking.payment_status === 'paid';
+  const pendingCash = booking.payments.find((p) => p.method === 'cash' && p.status === 'pending');
+  const payable = PAYABLE.includes(booking.status);
   const canCancel = !isDriver && ['requested', 'accepted'].includes(booking.status);
-  const canPayQpay = !isDriver && !paid && chosenMethod !== 'cash' && booking.status === 'accepted';
-  const canConfirmCash =
-    isDriver && !paid && ['accepted', 'picked_up', 'completed'].includes(booking.status);
-  const busy = setStatus.isPending || confirmCash.isPending;
+  const invoice = createInvoice.data;
+  const busy =
+    setStatus.isPending ||
+    createPayment.isPending ||
+    confirmCash.isPending ||
+    createInvoice.isPending ||
+    mockPay.isPending;
+  const anyError =
+    setStatus.error ??
+    createPayment.error ??
+    confirmCash.error ??
+    createInvoice.error ??
+    mockPay.error;
+
+  const chooseMethod = (method: PaymentMethod) => {
+    createInvoice.reset();
+    if (method === 'cash') createPayment.mutate({ bookingId: booking.id, method });
+    else createInvoice.mutate(booking.id);
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.root}>
@@ -73,18 +95,16 @@ export default function TripDetailScreen() {
         {t(`booking.status.${booking.status}`)} · {booking.seats} · {booking.price}₮
       </Text>
       <Text style={styles.text}>
-        {t('payment.label')}: {chosenMethod ? t(`payment.method.${chosenMethod}`) : '—'} ·{' '}
-        {t(`payment.status.${paymentStatus(booking)}`)}
-        {paid && booking.payments[0]
-          ? ` (${t(`payment.method.${booking.payments[0].method}`)})`
-          : ''}
+        {t('payment.label')}: {t(`payment.method.${booking.payment_method}`)} ·{' '}
+        {t(`payment.status.${booking.payment_status}`)}
       </Text>
       {contact.data && (
         <Text style={styles.text}>
-          {contact.data.full_name ?? '—'} · {contact.data.phone ?? '—'}
+          {contact.data.full_name ?? '—'} · {contact.data.phone ?? contact.data.email ?? '—'}
         </Text>
       )}
 
+      {/* ----- Жолооч ----- */}
       {isDriver &&
         DRIVER_NEXT[booking.status]?.map((next) => (
           <Button
@@ -94,40 +114,81 @@ export default function TripDetailScreen() {
             onPress={() => setStatus.mutate({ bookingId: booking.id, status: next })}
           />
         ))}
-
-      {canConfirmCash && (
+      {isDriver && pendingCash && (
         <Button
-          title={t('payment.confirmCash', { amount: booking.price })}
+          title={t('payment.confirmCash', { amount: pendingCash.amount })}
           disabled={busy}
-          onPress={() => confirmCash.mutate(booking)}
+          onPress={() => confirmCash.mutate(pendingCash.id)}
         />
+      )}
+      {isDriver && payable && !paid && !pendingCash && booking.payment_method === 'cash' && (
+        <Text style={styles.muted}>{t('payment.waitingPassengerCash')}</Text>
       )}
 
-      {canPayQpay && !createInvoice.data && (
-        <Button
-          title={t('payment.payQpay', { amount: booking.price })}
-          disabled={createInvoice.isPending}
-          onPress={() => createInvoice.mutate({ bookingId: booking.id, amount: booking.price })}
-        />
-      )}
-      {canPayQpay && createInvoice.data && (
-        <View style={styles.invoice}>
-          {/* TODO: QR зургаар харуулах (дизайн ирмэгц). */}
-          <Text style={styles.text}>{t('payment.invoice')}</Text>
-          <Text selectable style={styles.mono}>
-            {createInvoice.data.qrText}
-          </Text>
-          <Button
-            title={t('payment.checkQpay')}
-            disabled={checkInvoice.isPending}
-            onPress={() =>
-              checkInvoice.mutate(createInvoice.data.invoiceId, { onSuccess: setInvoiceChecked })
-            }
-          />
-          {invoiceChecked === 'pending' && (
-            <Text style={styles.muted}>{t('payment.notYetPaid')}</Text>
+      {/* ----- Зорчигч ----- */}
+      {!isDriver && payable && !paid && (
+        <View style={styles.box}>
+          <Text style={styles.label}>{t('payment.choose')}</Text>
+          <View style={styles.chips}>
+            {(['qpay', 'cash'] as const).map((m) => (
+              <Chip
+                key={m}
+                label={t(`payment.method.${m}`)}
+                selected={booking.payment_method === m}
+                onPress={() => chooseMethod(m)}
+              />
+            ))}
+          </View>
+
+          {booking.payment_method === 'cash' &&
+            (pendingCash ? (
+              <Text style={styles.muted}>
+                {t('payment.payDriverCash', { amount: pendingCash.amount })}
+              </Text>
+            ) : (
+              <Button
+                title={t('payment.payCash', { amount: booking.price })}
+                disabled={busy}
+                onPress={() => chooseMethod('cash')}
+              />
+            ))}
+
+          {booking.payment_method === 'qpay' && !invoice && (
+            <Button
+              title={t('payment.payQpay', { amount: booking.price })}
+              disabled={busy}
+              onPress={() => createInvoice.mutate(booking.id)}
+            />
+          )}
+          {booking.payment_method === 'qpay' && invoice && (
+            <>
+              {/* TODO: QR зургаар харуулах (дизайн ирмэгц). */}
+              <Text style={styles.text}>{t('payment.invoice', { amount: invoice.amount })}</Text>
+              <Text selectable style={styles.mono}>
+                {invoice.qr_text}
+              </Text>
+              {invoice.deeplinks?.map((d) => (
+                <Button
+                  key={d.link}
+                  title={d.description || d.name}
+                  onPress={() => void Linking.openURL(d.link)}
+                />
+              ))}
+              <Text style={styles.muted}>{t('payment.waitingQpay')}</Text>
+              {isMockQpay(invoice) && (
+                <Button
+                  title={t('payment.mockPay')}
+                  disabled={busy}
+                  onPress={() => mockPay.mutate(invoice.payment_id)}
+                />
+              )}
+            </>
           )}
         </View>
+      )}
+      {paid && <Text style={styles.ok}>{t('payment.paidOk')}</Text>}
+      {qpayStatus.data?.status === 'paid' && !paid && (
+        <Text style={styles.ok}>{t('payment.paidOk')}</Text>
       )}
 
       {canCancel && (
@@ -137,9 +198,7 @@ export default function TripDetailScreen() {
           onPress={() => setStatus.mutate({ bookingId: booking.id, status: 'cancelled' })}
         />
       )}
-      {(setStatus.isError || confirmCash.isError || createInvoice.isError) && (
-        <Text style={styles.error}>{t('common.error')}</Text>
-      )}
+      {anyError && <Text style={styles.error}>{anyError.message || t('common.error')}</Text>}
     </ScrollView>
   );
 }
@@ -148,13 +207,16 @@ const styles = StyleSheet.create({
   root: { flexGrow: 1, padding: spacing.md, backgroundColor: colors.background },
   title: { color: colors.text, fontSize: 18, fontWeight: '600', marginBottom: spacing.sm },
   text: { color: colors.text, fontSize: 16, marginBottom: spacing.sm },
-  muted: { color: colors.muted },
+  label: { color: colors.text, fontWeight: '600', marginBottom: spacing.xs },
+  chips: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
+  muted: { color: colors.muted, marginBottom: spacing.sm },
   mono: { fontFamily: 'monospace', color: colors.text, marginBottom: spacing.sm },
-  invoice: {
+  box: {
     padding: spacing.md,
     borderRadius: 8,
     backgroundColor: colors.surface,
     marginBottom: spacing.sm,
   },
+  ok: { color: colors.primary, marginBottom: spacing.sm },
   error: { color: colors.danger },
 });

@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { authApi } from '@/api/endpoints';
-import { paymentStatus } from '@/api/payment';
 import { useIncomingBookings, useMyBookings } from '@/api/queries';
 import type { Booking } from '@/api/types';
 import { Button } from '@/components/ui';
@@ -65,13 +64,16 @@ export default function TripsScreen() {
               </Text>
               <Text style={styles.muted}>
                 {item.trip ? formatDateTime(item.trip.depart_at) : ''} · {item.price}₮ ·{' '}
-                {t(`booking.status.${item.status}`)} · {t(`payment.status.${paymentStatus(item)}`)}
+                {t(`booking.status.${item.status}`)} · {t(`payment.status.${item.payment_status}`)}
               </Text>
             </Pressable>
           </Link>
         )}
       />
       <View style={styles.footer}>
+        <Link href="/profile" style={styles.link}>
+          {t('profile.title')}
+        </Link>
         <Button title={t('common.logout')} onPress={onLogout} />
       </View>
     </View>
@@ -92,4 +94,5 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontWeight: '600', color: colors.text },
   muted: { color: colors.muted },
   footer: { padding: spacing.md },
+  link: { color: colors.primary, marginBottom: spacing.sm, textAlign: 'center' },
 });

@@ -7,7 +7,6 @@ import type { Coordinates, PaymentMethod, RideSearchInput } from '@/api/types';
 import { MapWithPanel } from '@/components/MapWithPanel';
 import { Button, Chip, Input, Title } from '@/components/ui';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
-import { usePaymentChoiceStore } from '@/store/payment';
 import { colors, spacing } from '@/theme';
 
 const formatTime = (iso: string) =>
@@ -24,7 +23,6 @@ export default function PassengerScreen() {
   const requestBooking = useRequestBooking();
   const [bookedRouteId, setBookedRouteId] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('qpay');
-  const savePaymentMethod = usePaymentChoiceStore((s) => s.setMethod);
 
   const canSearch = location.status === 'ready' && dropoff !== null;
 
@@ -89,16 +87,12 @@ export default function PassengerScreen() {
                       requestBooking.mutate(
                         {
                           match: item,
+                          paymentMethod,
                           pickup: searchInput.pickup,
                           dropoff: searchInput.dropoff.coordinates,
                           dropoffAddress: searchInput.dropoff.name || undefined,
                         },
-                        {
-                          onSuccess: (booking) => {
-                            savePaymentMethod(booking.id, paymentMethod);
-                            setBookedRouteId(item.route_id);
-                          },
-                        },
+                        { onSuccess: () => setBookedRouteId(item.route_id) },
                       )
                     }
                   />

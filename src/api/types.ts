@@ -114,6 +114,7 @@ export interface RideSearchInput {
 
 export interface RequestBookingInput {
   match: RideMatch;
+  paymentMethod: PaymentMethod;
   pickup: Coordinates;
   dropoff: Coordinates;
   seats?: number;
@@ -129,13 +130,20 @@ export type TripStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled'
 /** Зорчигчийн сонгох төлбөрийн хэлбэр. */
 export type PaymentMethod = 'qpay' | 'cash';
 
-/** payments хүснэгт (тэмдэглэл). Мөр байвал төлөгдсөн гэж үзнэ. */
+export type PaymentRowStatus = 'pending' | 'paid' | 'cancelled' | 'failed';
+
+/** payments хүснэгт. Бичихдээ зөвхөн RPC. */
 export interface Payment {
   id: string;
   amount: number;
-  method: 'cash' | 'bank_transfer' | 'qpay' | 'other';
+  method: PaymentMethod;
+  status: PaymentRowStatus;
+  paid_at: string | null;
   created_at: string;
 }
+
+/** bookings.payment_status computed field. */
+export type PaymentStatus = 'unpaid' | 'pending' | 'paid';
 
 /** bookings хүснэгтийн апп-д хэрэгтэй хэсэг + аялал, төлбөр. */
 export interface Booking {
@@ -147,29 +155,53 @@ export interface Booking {
   pickup_address: string | null;
   dropoff_address: string | null;
   created_at: string;
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
   trip: { id: string; depart_at: string; status: TripStatus; driver_id: string } | null;
   payments: Payment[];
 }
 
 const BOOKING_BASE =
-  'id, passenger_id, status, seats, price, pickup_address, dropoff_address, created_at, payments(id, amount, method, created_at)';
+  'id, passenger_id, status, seats, price, pickup_address, dropoff_address, created_at, payment_method, payment_status, payments(id, amount, method, status, paid_at, created_at)';
 export const BOOKING_COLUMNS = `${BOOKING_BASE}, trip:trips(id, depart_at, status, driver_id)`;
 /** Жолоочид: зөвхөн өөрийн аяллын захиалгууд (inner join-оор шүүнэ). */
 export const DRIVER_BOOKING_COLUMNS = `${BOOKING_BASE}, trip:trips!inner(id, depart_at, status, driver_id)`;
 
-export type PaymentStatus = 'unpaid' | 'pending' | 'paid';
-
-/** QPay нэхэмжлэх (одоогоор mock, бэкенд нэмнэ). */
+/** create_qpay_invoice RPC-ийн мөр. */
 export interface QpayInvoice {
-  invoiceId: string;
+  payment_id: string;
+  invoice_id: string | null;
+  qr_text: string | null;
   amount: number;
-  /** QR-д хувиргах текст */
-  qrText: string;
-  /** Банкны апп нээх холбоосууд */
-  deeplinks: { name: string; link: string }[];
+  deeplinks: { name: string; description: string; link: string }[] | null;
+  status: PaymentRowStatus;
+}
+
+/** check_qpay_payment RPC-ийн мөр. */
+export interface QpayCheck {
+  payment_id: string;
+  status: PaymentRowStatus;
+  paid_at: string | null;
+}
+
+/** Бэкенд mock горимд байх үед qr_text энэ угтвартай. */
+export const isMockQpay = (invoice: Pick<QpayInvoice, 'qr_text'>) =>
+  invoice.qr_text?.startsWith('MOCK_QPAY') ?? false;
+
+/** my_profile RPC: өөрийн бүрэн профайл (утас, и-мэйл орно). */
+export interface MyProfile extends Profile {
+  phone: string | null;
+  email: string | null;
+}
+
+export interface UpdateProfileInput {
+  fullName?: string;
+  phone?: string;
+  role?: UserRole;
 }
 
 export interface BookingContact {
   full_name: string | null;
   phone: string | null;
+  email: string | null;
 }

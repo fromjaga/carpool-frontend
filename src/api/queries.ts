@@ -1,9 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { authApi, bookingsApi, paymentsApi, ridesApi, routesApi, vehiclesApi } from './endpoints';
+import {
+  authApi,
+  bookingsApi,
+  paymentsApi,
+  profileApi,
+  ridesApi,
+  routesApi,
+  vehiclesApi,
+} from './endpoints';
 import type {
-  Booking,
   BookingStatus,
+  PaymentMethod,
+  UpdateProfileInput,
   CreateDriverRouteInput,
   CreateVehicleInput,
   RequestBookingInput,
@@ -62,26 +71,68 @@ export function useIncomingBookings() {
   return useQuery({ queryKey: queryKeys.incoming, queryFn: bookingsApi.listIncoming });
 }
 
-export function useConfirmCash() {
+function useInvalidateBookings() {
   const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: queryKeys.bookings });
+}
+
+export function useCreatePayment() {
+  const invalidate = useInvalidateBookings();
   return useMutation({
-    mutationFn: (booking: Booking) => paymentsApi.confirmCash(booking),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
+    mutationFn: (v: { bookingId: string; method: PaymentMethod }) =>
+      paymentsApi.create(v.bookingId, v.method),
+    onSuccess: invalidate,
+  });
+}
+
+export function useConfirmCash() {
+  const invalidate = useInvalidateBookings();
+  return useMutation({
+    mutationFn: (paymentId: string) => paymentsApi.confirmCash(paymentId),
+    onSuccess: invalidate,
   });
 }
 
 export function useCreateQpayInvoice() {
+  const invalidate = useInvalidateBookings();
   return useMutation({
-    mutationFn: (v: { bookingId: string; amount: number }) =>
-      paymentsApi.createQpayInvoice(v.bookingId, v.amount),
+    mutationFn: (bookingId: string) => paymentsApi.createQpayInvoice(bookingId),
+    onSuccess: invalidate,
   });
 }
 
-export function useCheckQpayInvoice() {
+/** QPay төлөгдсөн эсэхийг 5 секунд тутам шалгана (callback хараахан байхгүй). */
+export function useQpayStatus(bookingId: string, enabled: boolean) {
+  const invalidate = useInvalidateBookings();
+  return useQuery({
+    queryKey: ['qpay-status', bookingId],
+    queryFn: async () => {
+      const result = await paymentsApi.checkQpayPayment(bookingId);
+      if (result?.status === 'paid') void invalidate();
+      return result;
+    },
+    enabled,
+    refetchInterval: (query) => (query.state.data?.status === 'paid' ? false : 5000),
+  });
+}
+
+export function useMockQpayPay() {
+  const invalidate = useInvalidateBookings();
+  return useMutation({
+    mutationFn: (paymentId: string) => paymentsApi.mockQpayPay(paymentId),
+    onSuccess: invalidate,
+  });
+}
+
+export function useMyProfile() {
+  return useQuery({ queryKey: ['my-profile'], queryFn: profileApi.me });
+}
+
+export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (invoiceId: string) => paymentsApi.checkQpayInvoice(invoiceId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
+    mutationFn: (input: UpdateProfileInput) => profileApi.update(input),
+    onSuccess: (data) => queryClient.setQueryData(['my-profile'], data),
   });
 }
 
