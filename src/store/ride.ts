@@ -1,8 +1,8 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { Coordinates, Place, RideMatch } from '@/api/types';
+import { safeStorage } from '@/lib/safeStorage';
 
 // Зорчигчийн нэг аяллын хайлтын урсгал: нүүр → жолооч сонгох → хүсэлт → хүлээх.
 interface RideState {
@@ -42,6 +42,6 @@ export const useSavedPlaces = create<SavedPlacesState>()(
       places: {},
       save: (key, place) => set((s) => ({ places: { ...s.places, [key]: place } })),
     }),
-    { name: 'zamdaa-saved-places', storage: createJSONStorage(() => AsyncStorage) },
+    { name: 'zamdaa-saved-places', storage: createJSONStorage(() => safeStorage) },
   ),
 );

@@ -6,6 +6,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useMyProfile, useUpdateProfile } from '@/api/queries';
 import type { MyProfile, UserRole } from '@/api/types';
 import { Button, Chip, Input, Title } from '@/components/ui';
+import { setLanguage } from '@/i18n';
 import { useAuthStore } from '@/store/auth';
 import { colors, spacing } from '@/theme';
 
@@ -14,7 +15,7 @@ const PHONE_RE = /^(\+976)?\d{8}$/;
 // Профайл: нэр, утас (жолооч, зорчигч бие биетэйгээ холбогдоход), үүрэг.
 // Бүртгүүлсний дараа ?onboarding=1-ээр нээгдэнэ.
 export default function ProfileScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { onboarding } = useLocalSearchParams<{ onboarding?: string }>();
   const profile = useMyProfile();
 
@@ -22,6 +23,18 @@ export default function ProfileScreen() {
     <ScrollView contentContainerStyle={styles.root} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ headerShown: !onboarding, title: t('profile.title') }} />
       <View style={styles.inner}>
+        <View style={styles.chips}>
+          <Chip
+            label="Монгол"
+            selected={i18n.language === 'mn'}
+            onPress={() => void setLanguage('mn')}
+          />
+          <Chip
+            label="English"
+            selected={i18n.language === 'en'}
+            onPress={() => void setLanguage('en')}
+          />
+        </View>
         {profile.data ? (
           <ProfileForm initial={profile.data} onboarding={Boolean(onboarding)} />
         ) : profile.isError ? (

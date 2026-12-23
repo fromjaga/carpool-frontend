@@ -1,4 +1,5 @@
 import { env } from '@/config/env';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { useAuthStore } from '@/store/auth';
 
 export class ApiError extends Error {
@@ -38,7 +39,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (env.supabaseAnonKey) headers.apikey = env.supabaseAnonKey;
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(buildUrl(path, options.query), {
+  const response = await fetchWithTimeout(buildUrl(path, options.query), {
     method: options.method ?? 'GET',
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
