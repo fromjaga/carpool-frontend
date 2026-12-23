@@ -4,19 +4,25 @@ import { StyleSheet, View } from 'react-native';
 import { useIsTablet } from '@/hooks/useIsTablet';
 import { colors } from '@/theme';
 
-import { CurrentLocationMap } from './CurrentLocationMap';
+import { CurrentLocationMap, type CurrentLocationMapProps } from './CurrentLocationMap';
 
 /**
  * Утсан дээр: газрын зураг дээр, самбар доор.
  * Таблет дээр: самбар зүүн талд, газрын зураг баруун талд.
  */
-export function MapWithPanel({ children }: { children: ReactNode }) {
+export function MapWithPanel({
+  children,
+  mapProps,
+}: {
+  children: ReactNode;
+  mapProps?: CurrentLocationMapProps;
+}) {
   const isTablet = useIsTablet();
 
   return (
     <View style={[styles.root, isTablet && styles.row]}>
       <View style={isTablet ? styles.mapTablet : styles.mapPhone}>
-        <CurrentLocationMap />
+        <CurrentLocationMap {...mapProps} />
       </View>
       <View style={[styles.panel, isTablet ? styles.panelTablet : styles.panelPhone]}>
         {children}

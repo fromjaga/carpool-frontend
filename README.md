@@ -17,12 +17,12 @@
 
 ```bash
 npm install
-cp .env.example .env      # утгуудаа бөглөнө (заавал биш)
 npm start                 # QR кодыг Expo Go-гоор уншуулна
 ```
 
-`.env`-д `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` байхгүй эсвэл `EXPO_PUBLIC_USE_MOCK_API=true` бол апп хуурамч (mock) өгөгдлөөр ажиллана —
-бэкендгүйгээр бүх дэлгэцийг үзэж болно. Нэвтрэхэд дурын 8+ оронтой дугаар, дурын код хийнэ.
+Апп анхнаасаа бэкендийн Supabase төсөлд холбогдоно (`src/config/env.ts`). `.env` заавал биш.
+Бэкендгүйгээр үзэх бол `.env`-д `EXPO_PUBLIC_USE_MOCK_API=true` тавина — тэгвэл дурын 8+ оронтой дугаар, дурын
+кодоор нэвтэрнэ.
 
 Google Maps түлхүүр (`GOOGLE_MAPS_*`) зөвхөн native build (`npx expo run:android`, EAS Build)-д хэрэгтэй.
 Expo Go дээр түлхүүргүй ажиллана.

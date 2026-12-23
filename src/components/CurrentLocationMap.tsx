@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
-import MapView, { PROVIDER_GOOGLE } from 'react-native-maps';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+
+import type { Coordinates } from '@/api/types';
 
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { colors } from '@/theme';
@@ -13,7 +15,14 @@ const UB_REGION = {
   longitudeDelta: 0.08,
 };
 
-export function CurrentLocationMap() {
+export interface CurrentLocationMapProps {
+  /** Газрын зураг дээр дарахад тэр цэгийн координат. */
+  onPressCoordinate?: (coords: Coordinates) => void;
+  /** Сонгосон цэг (жишээ нь очих газар). */
+  marker?: Coordinates | null;
+}
+
+export function CurrentLocationMap({ onPressCoordinate, marker }: CurrentLocationMapProps) {
   const { t } = useTranslation();
   const location = useCurrentLocation();
 
@@ -39,7 +48,10 @@ export function CurrentLocationMap() {
         initialRegion={region}
         showsUserLocation={location.status === 'ready'}
         showsMyLocationButton
-      />
+        onPress={(e) => onPressCoordinate?.(e.nativeEvent.coordinate)}
+      >
+        {marker && <Marker coordinate={marker} />}
+      </MapView>
       {location.status !== 'ready' && (
         <View style={styles.banner}>
           <Text style={styles.bannerText}>

@@ -23,12 +23,16 @@
   },
   "passenger": {
     "title": "Where to?",
-    "destination": "Where are you going?",
+    "destination": "Destination name (optional)",
     "search": "Search",
     "results": "Matching drivers",
     "empty": "No matching drivers",
     "seats": "{{count}} seats",
-    "price": "₮{{price}}"
+    "price": "₮{{price}}",
+    "tapMap": "Tap the map to set your destination",
+    "dropoffSet": "Destination set",
+    "book": "Book",
+    "requested": "Request sent"
   },
   "driver": {
     "title": "Register route",
@@ -48,5 +52,16 @@
   "location": {
     "denied": "Location permission denied",
     "unavailable": "Location unavailable"
+  },
+  "booking": {
+    "cancel": "Cancel",
+    "status": {
+      "requested": "Pending",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "picked_up": "Picked up",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    }
   }
 }
