@@ -2,10 +2,12 @@ import type {
   Booking,
   BookingContact,
   CreateDriverRouteInput,
+  CreateVehicleInput,
   DriverRoute,
   RideMatch,
   Session,
   UserRole,
+  Vehicle,
 } from './types';
 
 // Supabase тохиргоо байхгүй үед ашиглах хуурамч өгөгдөл.
@@ -26,6 +28,9 @@ const bookings: Booking[] = [
     trip: { id: 't1', depart_at: inMinutes(30), status: 'scheduled' },
   },
 ];
+
+const vehicles: Vehicle[] = [];
+const routes: DriverRoute[] = [];
 
 export const mockApi = {
   async requestOtp(_phone: string): Promise<void> {
@@ -89,9 +94,43 @@ export const mockApi = {
     return booking;
   },
 
+  async listVehicles(): Promise<Vehicle[]> {
+    await delay();
+    return [...vehicles];
+  },
+
+  async createVehicle(input: CreateVehicleInput): Promise<Vehicle> {
+    await delay();
+    const vehicle: Vehicle = { ...input, id: `v${Date.now()}`, is_active: true };
+    vehicles.push(vehicle);
+    return vehicle;
+  },
+
+  async listRoutes(): Promise<DriverRoute[]> {
+    await delay();
+    return [...routes];
+  },
+
   async createRoute(input: CreateDriverRouteInput): Promise<DriverRoute> {
     await delay();
-    return { ...input, id: `r${Date.now()}`, driverId: 'u1' };
+    const route: DriverRoute = {
+      id: `r${Date.now()}`,
+      title: input.title ?? null,
+      vehicle_id: input.vehicleId,
+      depart_time: `${input.departTime}:00`,
+      price: input.price,
+      seats: input.seats,
+      weekdays: input.weekdays,
+      is_active: true,
+    };
+    routes.unshift(route);
+    return route;
+  },
+
+  async setRouteActive(id: string, isActive: boolean): Promise<void> {
+    await delay(150);
+    const route = routes.find((r) => r.id === id);
+    if (route) route.is_active = isActive;
   },
 
   async listBookings(): Promise<Booking[]> {

@@ -1,14 +1,18 @@
 import { env } from '@/config/env';
+import { useAuthStore } from '@/store/auth';
 
 import { mockApi } from './mock';
 import { requireSupabase } from './supabase';
 import {
   BOOKING_COLUMNS,
   PROFILE_COLUMNS,
+  ROUTE_COLUMNS,
+  VEHICLE_COLUMNS,
   type Booking,
   type BookingContact,
   type BookingStatus,
   type CreateDriverRouteInput,
+  type CreateVehicleInput,
   type DriverRoute,
   type Profile,
   type RequestBookingInput,
@@ -16,6 +20,7 @@ import {
   type RideSearchInput,
   type Session,
   type UserRole,
+  type Vehicle,
 } from './types';
 
 // Бүх дуудлага Supabase (PostgREST + RPC). .env дутуу бол mock.
@@ -127,8 +132,83 @@ export const bookingsApi = {
   },
 };
 
+function currentUserId(): string {
+  const id = useAuthStore.getState().session?.user.id;
+  if (!id) throw new Error('Нэвтрээгүй байна');
+  return id;
+}
+
+/** PostGIS geography-д WKT хэлбэрээр (уртраг өргөрөг дарааллаар). */
+export function toLineStringWkt(path: CreateDriverRouteInput['path']): string {
+  const points = path.map((p) => `${p.longitude} ${p.latitude}`).join(', ');
+  return `SRID=4326;LINESTRING(${points})`;
+}
+
+export const vehiclesApi = {
+  listMine: async (): Promise<Vehicle[]> => {
+    if (env.useMockApi) return mockApi.listVehicles();
+    const { data, error } = await requireSupabase()
+      .from('vehicles')
+      .select(VEHICLE_COLUMNS)
+      .eq('owner_id', currentUserId())
+      .order('created_at', { ascending: true })
+      .returns<Vehicle[]>();
+    if (error) throw error;
+    return data ?? [];
+  },
+
+  create: async (input: CreateVehicleInput): Promise<Vehicle> => {
+    if (env.useMockApi) return mockApi.createVehicle(input);
+    const { data, error } = await requireSupabase()
+      .from('vehicles')
+      .insert({ ...input, owner_id: currentUserId() })
+      .select(VEHICLE_COLUMNS)
+      .single<Vehicle>();
+    if (error) throw error;
+    return data;
+  },
+};
+
 export const routesApi = {
-  // TODO: routes хүснэгтэд path (LineString) ба vehicle_id хэрэгтэй. Газрын зураг дээрээс
-  // замаа зурах, машин бүртгэх дэлгэц бэлэн болтол mock хэвээр.
-  create: (input: CreateDriverRouteInput): Promise<DriverRoute> => mockApi.createRoute(input),
+  listMine: async (): Promise<DriverRoute[]> => {
+    if (env.useMockApi) return mockApi.listRoutes();
+    const { data, error } = await requireSupabase()
+      .from('routes')
+      .select(ROUTE_COLUMNS)
+      .eq('driver_id', currentUserId())
+      .order('created_at', { ascending: false })
+      .returns<DriverRoute[]>();
+    if (error) throw error;
+    return data ?? [];
+  },
+
+  create: async (input: CreateDriverRouteInput): Promise<DriverRoute> => {
+    if (input.path.length < 2) throw new Error('Маршрутад дор хаяж 2 цэг хэрэгтэй');
+    if (env.useMockApi) return mockApi.createRoute(input);
+    const { data, error } = await requireSupabase()
+      .from('routes')
+      .insert({
+        driver_id: currentUserId(),
+        vehicle_id: input.vehicleId,
+        title: input.title ?? null,
+        path: toLineStringWkt(input.path),
+        depart_time: input.departTime,
+        price: input.price,
+        seats: input.seats,
+        weekdays: input.weekdays,
+      })
+      .select(ROUTE_COLUMNS)
+      .single<DriverRoute>();
+    if (error) throw error;
+    return data;
+  },
+
+  setActive: async (id: string, isActive: boolean): Promise<void> => {
+    if (env.useMockApi) return mockApi.setRouteActive(id, isActive);
+    const { error } = await requireSupabase()
+      .from('routes')
+      .update({ is_active: isActive })
+      .eq('id', id);
+    if (error) throw error;
+  },
 };

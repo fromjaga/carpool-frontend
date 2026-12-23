@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
 import type { Coordinates } from '@/api/types';
-
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { colors } from '@/theme';
 
@@ -20,9 +19,18 @@ export interface CurrentLocationMapProps {
   onPressCoordinate?: (coords: Coordinates) => void;
   /** Сонгосон цэг (жишээ нь очих газар). */
   marker?: Coordinates | null;
+  /** Нэмэлт тэмдэглэгээнүүд (гэр, ажил, завсрын цэг). */
+  markers?: { key: string; coordinate: Coordinates; title?: string; color?: string }[];
+  /** Зурах шугам (жолоочийн маршрут). */
+  polyline?: Coordinates[];
 }
 
-export function CurrentLocationMap({ onPressCoordinate, marker }: CurrentLocationMapProps) {
+export function CurrentLocationMap({
+  onPressCoordinate,
+  marker,
+  markers,
+  polyline,
+}: CurrentLocationMapProps) {
   const { t } = useTranslation();
   const location = useCurrentLocation();
 
@@ -51,6 +59,12 @@ export function CurrentLocationMap({ onPressCoordinate, marker }: CurrentLocatio
         onPress={(e) => onPressCoordinate?.(e.nativeEvent.coordinate)}
       >
         {marker && <Marker coordinate={marker} />}
+        {markers?.map((m) => (
+          <Marker key={m.key} coordinate={m.coordinate} title={m.title} pinColor={m.color} />
+        ))}
+        {polyline && polyline.length > 1 && (
+          <Polyline coordinates={polyline} strokeColor={colors.primary} strokeWidth={4} />
+        )}
       </MapView>
       {location.status !== 'ready' && (
         <View style={styles.banner}>

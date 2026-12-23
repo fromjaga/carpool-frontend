@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { authApi, bookingsApi, ridesApi, routesApi } from './endpoints';
+import { authApi, bookingsApi, ridesApi, routesApi, vehiclesApi } from './endpoints';
 import type {
   BookingStatus,
   CreateDriverRouteInput,
+  CreateVehicleInput,
   RequestBookingInput,
   RideSearchInput,
   UserRole,
@@ -13,6 +14,8 @@ export const queryKeys = {
   rides: (input: RideSearchInput | null) => ['rides', input] as const,
   bookings: ['bookings'] as const,
   contact: (bookingId: string) => ['booking-contact', bookingId] as const,
+  vehicles: ['vehicles'] as const,
+  routes: ['routes'] as const,
 };
 
 export function useRequestOtp() {
@@ -63,8 +66,34 @@ export function useBookingContact(bookingId: string, enabled: boolean) {
   });
 }
 
+export function useMyVehicles() {
+  return useQuery({ queryKey: queryKeys.vehicles, queryFn: vehiclesApi.listMine });
+}
+
+export function useCreateVehicle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateVehicleInput) => vehiclesApi.create(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.vehicles }),
+  });
+}
+
+export function useMyRoutes() {
+  return useQuery({ queryKey: queryKeys.routes, queryFn: routesApi.listMine });
+}
+
 export function useCreateRoute() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateDriverRouteInput) => routesApi.create(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.routes }),
+  });
+}
+
+export function useSetRouteActive() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; isActive: boolean }) => routesApi.setActive(v.id, v.isActive),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.routes }),
   });
 }

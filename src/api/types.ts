@@ -37,21 +37,55 @@ export interface Session {
   user: User;
 }
 
-/** Жолоочийн маршрут бүртгэх формын өгөгдөл (backend-ийн routes хүснэгт рүү хараахан холбоогүй). */
-export interface CreateDriverRouteInput {
-  origin: Place;
-  destination: Place;
-  /** "HH:mm", Улаанбаатарын цаг */
-  departureTime: string;
-  seatsAvailable: number;
-  /** Нэг суудлын үнэ, ₮ */
-  pricePerSeat: number;
+/** vehicles хүснэгт. */
+export interface Vehicle {
+  id: string;
+  make: string | null;
+  model: string | null;
+  color: string | null;
+  plate_number: string;
+  seats: number;
+  is_active: boolean;
 }
 
-export interface DriverRoute extends CreateDriverRouteInput {
-  id: string;
-  driverId: string;
+export const VEHICLE_COLUMNS = 'id, make, model, color, plate_number, seats, is_active';
+
+export type CreateVehicleInput = Pick<
+  Vehicle,
+  'make' | 'model' | 'color' | 'plate_number' | 'seats'
+>;
+
+/** ISO гариг: 1=Даваа … 7=Ням */
+export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/** Жолоочийн маршрут бүртгэх өгөгдөл → routes хүснэгт. */
+export interface CreateDriverRouteInput {
+  vehicleId: string;
+  title?: string;
+  /** Гэр → (завсрын цэгүүд) → ажил, дарааллаараа */
+  path: Coordinates[];
+  /** "HH:mm", Улаанбаатарын цаг */
+  departTime: string;
+  seats: number;
+  /** Нэг суудлын үнэ, ₮ */
+  price: number;
+  weekdays: Weekday[];
 }
+
+/** routes хүснэгт (path-ийг уншихгүй — PostgREST WKB буцаадаг). */
+export interface DriverRoute {
+  id: string;
+  title: string | null;
+  vehicle_id: string;
+  depart_time: string;
+  price: number;
+  seats: number;
+  weekdays: Weekday[];
+  is_active: boolean;
+}
+
+export const ROUTE_COLUMNS =
+  'id, title, vehicle_id, depart_time, price, seats, weekdays, is_active';
 
 /** search_trips RPC-ийн нэг мөр. */
 export interface RideMatch {

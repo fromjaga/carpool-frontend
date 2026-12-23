@@ -57,3 +57,37 @@ const styles = StyleSheet.create({
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   title: { fontSize: 20, fontWeight: '700', color: colors.text, marginBottom: spacing.md },
 });
+
+export function Chip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[chipStyles.chip, selected && chipStyles.chipSelected]}
+    >
+      <Text style={[chipStyles.text, selected && chipStyles.textSelected]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const chipStyles = StyleSheet.create({
+  chip: {
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipSelected: { borderColor: colors.primary, backgroundColor: colors.surface },
+  text: { color: colors.text },
+  textSelected: { color: colors.primary, fontWeight: '600' },
+});

@@ -47,7 +47,8 @@ src/
     (tabs)/passenger    # Зорчигч: очих газар хайх
     (tabs)/driver       # Жолооч: маршрут бүртгэх
     (tabs)/trips        # Аялал
-    trip/[id].tsx       # Аяллын дэлгэрэнгүй
+    trip/[id].tsx       # Захиалгын дэлгэрэнгүй
+    vehicles.tsx        # Машин бүртгэх
   api/                  # fetch клиент, төрлүүд, endpoint-ууд, mock, React Query хукууд
   components/           # Газрын зураг, түр UI
   config/env.ts         # Орчны хувьсагч

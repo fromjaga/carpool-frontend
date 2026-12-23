@@ -36,13 +36,31 @@
   },
   "driver": {
     "title": "Register route",
-    "origin": "From (home)",
-    "destination": "To (work)",
     "departure": "Departure time (e.g. 08:00)",
     "seats": "Free seats",
     "price": "Price per person (₮)",
     "save": "Save",
-    "saved": "Route saved"
+    "saved": "Route saved",
+    "tapMode": "Tapping the map sets:",
+    "home": "Home",
+    "work": "Work",
+    "waypoint": "Waypoint",
+    "clear": "Clear",
+    "pointsHint": "Add waypoints along your road for better matches ({{count}} added).",
+    "vehicle": "Vehicle",
+    "routeTitle": "Route name (optional)",
+    "days": "Days",
+    "needPoints": "Pick home and work on the map",
+    "needVehicle": "Add a vehicle",
+    "badTime": "Use 08:00 format",
+    "badSeats": "Seats must be 1-{{max}}",
+    "badPrice": "Invalid price",
+    "needDays": "Pick at least one day",
+    "myRoutes": "My routes",
+    "noRoutes": "No routes yet",
+    "untitled": "Route",
+    "active": "Active",
+    "paused": "Paused"
   },
   "trips": {
     "title": "Trips",
@@ -63,5 +81,27 @@
       "completed": "Completed",
       "cancelled": "Cancelled"
     }
+  },
+  "vehicles": {
+    "title": "My vehicles",
+    "manage": "+ Vehicle",
+    "empty": "No vehicles yet",
+    "add": "Add vehicle",
+    "plate": "Plate number",
+    "make": "Make (Toyota)",
+    "model": "Model (Prius)",
+    "color": "Color",
+    "seats": "Passenger seats (1-8)",
+    "save": "Save",
+    "seatsCount": "{{count}} seats"
+  },
+  "weekday": {
+    "1": "Mon",
+    "2": "Tue",
+    "3": "Wed",
+    "4": "Thu",
+    "5": "Fri",
+    "6": "Sat",
+    "7": "Sun"
   }
 }
