@@ -7,14 +7,26 @@
     "logout": "Log out"
   },
   "auth": {
-    "title": "Sign in",
-    "phone": "Phone number",
-    "sendCode": "Get code",
-    "code": "SMS code",
-    "verify": "Verify",
     "role": "I am a …",
     "passenger": "Passenger",
-    "driver": "Driver"
+    "driver": "Driver",
+    "signInTitle": "Sign in",
+    "signUpTitle": "Sign up",
+    "resetTitle": "Reset password",
+    "email": "Email",
+    "password": "Password (at least {{min}} characters)",
+    "signInSubmit": "Sign in",
+    "signUpSubmit": "Sign up",
+    "resetSubmit": "Send reset link",
+    "toSignIn": "Sign in",
+    "toSignUp": "Create an account",
+    "toReset": "Forgot password?",
+    "checkEmail": "Account created. Check your email to confirm, then sign in.",
+    "resetSent": "We emailed you a password reset link.",
+    "newPasswordTitle": "New password",
+    "savePassword": "Save",
+    "passwordUpdated": "Password changed. Sign in with your new password.",
+    "badResetLink": "This link is invalid or expired. Request a new reset link."
   },
   "tabs": {
     "passenger": "Find a ride",
@@ -65,7 +77,9 @@
   "trips": {
     "title": "Trips",
     "empty": "No trips yet",
-    "detail": "Trip details"
+    "detail": "Trip details",
+    "mine": "My bookings",
+    "incoming": "Requests (driver)"
   },
   "location": {
     "denied": "Location permission denied",
@@ -80,6 +94,12 @@
       "picked_up": "Picked up",
       "completed": "Completed",
       "cancelled": "Cancelled"
+    },
+    "action": {
+      "accepted": "Accept",
+      "rejected": "Reject",
+      "picked_up": "Picked up",
+      "completed": "Dropped off"
     }
   },
   "vehicles": {
@@ -103,5 +123,25 @@
     "5": "Fri",
     "6": "Sat",
     "7": "Sun"
+  },
+  "payment": {
+    "choose": "Payment",
+    "label": "Payment",
+    "method": {
+      "qpay": "QPay",
+      "cash": "Cash",
+      "bank_transfer": "Bank transfer",
+      "other": "Other"
+    },
+    "status": {
+      "unpaid": "Unpaid",
+      "pending": "Pending",
+      "paid": "Paid"
+    },
+    "confirmCash": "Received ₮{{amount}} cash",
+    "payQpay": "Pay ₮{{amount}} with QPay",
+    "invoice": "QPay invoice (test):",
+    "checkQpay": "Check payment",
+    "notYetPaid": "Payment not received yet"
   }
 }

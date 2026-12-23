@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { useRequestBooking, useRideSearch } from '@/api/queries';
-import type { Coordinates, RideSearchInput } from '@/api/types';
+import type { Coordinates, PaymentMethod, RideSearchInput } from '@/api/types';
 import { MapWithPanel } from '@/components/MapWithPanel';
-import { Button, Input, Title } from '@/components/ui';
+import { Button, Chip, Input, Title } from '@/components/ui';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
+import { usePaymentChoiceStore } from '@/store/payment';
 import { colors, spacing } from '@/theme';
 
 const formatTime = (iso: string) =>
@@ -22,6 +23,8 @@ export default function PassengerScreen() {
   const rides = useRideSearch(searchInput);
   const requestBooking = useRequestBooking();
   const [bookedRouteId, setBookedRouteId] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('qpay');
+  const savePaymentMethod = usePaymentChoiceStore((s) => s.setMethod);
 
   const canSearch = location.status === 'ready' && dropoff !== null;
 
@@ -47,6 +50,17 @@ export default function PassengerScreen() {
           value={dropoffName}
           onChangeText={setDropoffName}
         />
+        <Text style={styles.label}>{t('payment.choose')}</Text>
+        <View style={styles.chips}>
+          {(['qpay', 'cash'] as const).map((m) => (
+            <Chip
+              key={m}
+              label={t(`payment.method.${m}`)}
+              selected={paymentMethod === m}
+              onPress={() => setPaymentMethod(m)}
+            />
+          ))}
+        </View>
         <Button title={t('passenger.search')} onPress={onSearch} disabled={!canSearch} />
         {rides.isFetching && <ActivityIndicator />}
         {rides.isError && <Text style={styles.error}>{t('common.error')}</Text>}
@@ -79,7 +93,12 @@ export default function PassengerScreen() {
                           dropoff: searchInput.dropoff.coordinates,
                           dropoffAddress: searchInput.dropoff.name || undefined,
                         },
-                        { onSuccess: () => setBookedRouteId(item.route_id) },
+                        {
+                          onSuccess: (booking) => {
+                            savePaymentMethod(booking.id, paymentMethod);
+                            setBookedRouteId(item.route_id);
+                          },
+                        },
                       )
                     }
                   />
@@ -98,6 +117,8 @@ const styles = StyleSheet.create({
   row: { paddingVertical: spacing.sm, borderBottomWidth: 1, borderColor: colors.border },
   name: { fontSize: 16, fontWeight: '600', color: colors.text },
   muted: { color: colors.muted, marginBottom: spacing.sm },
+  label: { color: colors.text, fontWeight: '600', marginBottom: spacing.xs },
+  chips: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
   ok: { color: colors.primary },
   error: { color: colors.danger },
 });

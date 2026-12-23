@@ -4,6 +4,8 @@ import type {
   CreateDriverRouteInput,
   CreateVehicleInput,
   DriverRoute,
+  Payment,
+  QpayInvoice,
   RideMatch,
   Session,
   UserRole,
@@ -25,7 +27,21 @@ const bookings: Booking[] = [
     pickup_address: '13-р хороолол',
     dropoff_address: 'Сүхбаатарын талбай',
     created_at: new Date().toISOString(),
-    trip: { id: 't1', depart_at: inMinutes(30), status: 'scheduled' },
+    passenger_id: 'u1',
+    trip: { id: 't1', depart_at: inMinutes(30), status: 'scheduled', driver_id: 'd1' },
+    payments: [],
+  },
+  {
+    id: 'b2',
+    status: 'requested',
+    seats: 2,
+    price: 6000,
+    pickup_address: 'Зайсан',
+    dropoff_address: 'Их дэлгүүр',
+    created_at: new Date().toISOString(),
+    passenger_id: 'p2',
+    trip: { id: 't2', depart_at: inMinutes(45), status: 'scheduled', driver_id: 'u1' },
+    payments: [],
   },
 ];
 
@@ -33,13 +49,17 @@ const vehicles: Vehicle[] = [];
 const routes: DriverRoute[] = [];
 
 export const mockApi = {
-  async requestOtp(_phone: string): Promise<void> {
+  async signIn(email: string, _password: string, role: UserRole): Promise<Session> {
     await delay();
+    return { accessToken: 'mock-token', user: { id: 'u1', email, role } };
   },
 
-  async verifyOtp(phone: string, _code: string, role: UserRole): Promise<Session> {
+  async signUp(email: string, password: string, role: UserRole): Promise<Session | null> {
+    return mockApi.signIn(email, password, role);
+  },
+
+  async resetPassword(_email: string): Promise<void> {
     await delay();
-    return { accessToken: 'mock-token', user: { id: 'u1', phone, role } };
   },
 
   async searchTrips(): Promise<RideMatch[]> {
@@ -88,7 +108,14 @@ export const mockApi = {
       pickup_address: null,
       dropoff_address: null,
       created_at: new Date().toISOString(),
-      trip: { id: match.trip_id ?? 't-new', depart_at: match.depart_at, status: 'scheduled' },
+      passenger_id: 'u1',
+      trip: {
+        id: match.trip_id ?? 't-new',
+        depart_at: match.depart_at,
+        status: 'scheduled',
+        driver_id: match.driver_id,
+      },
+      payments: [],
     };
     bookings.unshift(booking);
     return booking;
@@ -135,7 +162,49 @@ export const mockApi = {
 
   async listBookings(): Promise<Booking[]> {
     await delay();
-    return [...bookings];
+    return bookings.filter((b) => b.passenger_id === 'u1');
+  },
+
+  async listIncomingBookings(): Promise<Booking[]> {
+    await delay();
+    return bookings.filter((b) => b.trip?.driver_id === 'u1');
+  },
+
+  async setBookingStatus(bookingId: string, status: Booking['status']): Promise<void> {
+    await delay(150);
+    const b = bookings.find((x) => x.id === bookingId);
+    if (b) b.status = status;
+  },
+
+  async recordPayment(bookingId: string, method: Payment['method']): Promise<void> {
+    await delay(150);
+    const b = bookings.find((x) => x.id === bookingId);
+    if (b)
+      b.payments.push({
+        id: `pay${Date.now()}`,
+        amount: b.price,
+        method,
+        created_at: new Date().toISOString(),
+      });
+  },
+
+  async createQpayInvoice(bookingId: string, amount: number): Promise<QpayInvoice> {
+    await delay();
+    return {
+      invoiceId: `inv-${bookingId}`,
+      amount,
+      qrText: `MOCK-QPAY-${bookingId}-${amount}`,
+      deeplinks: [],
+    };
+  },
+
+  async checkQpayInvoice(invoiceId: string): Promise<'pending' | 'paid'> {
+    await delay();
+    // Mock: шалгахад төлөгдсөн гэж үзнэ.
+    const bookingId = invoiceId.replace(/^inv-/, '');
+    const b = bookings.find((x) => x.id === bookingId);
+    if (b && !b.payments.length) await mockApi.recordPayment(bookingId, 'qpay');
+    return 'paid';
   },
 
   async bookingContact(): Promise<BookingContact | null> {

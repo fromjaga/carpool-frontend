@@ -27,7 +27,7 @@ export const PROFILE_COLUMNS = 'id, full_name, avatar_url, role, rating_avg, rat
 
 export interface User {
   id: string;
-  phone: string;
+  email: string;
   name?: string;
   role: UserRole;
 }
@@ -126,20 +126,48 @@ export type BookingStatus =
 
 export type TripStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
 
-/** bookings хүснэгтийн апп-д хэрэгтэй хэсэг + холбогдох аялал. */
+/** Зорчигчийн сонгох төлбөрийн хэлбэр. */
+export type PaymentMethod = 'qpay' | 'cash';
+
+/** payments хүснэгт (тэмдэглэл). Мөр байвал төлөгдсөн гэж үзнэ. */
+export interface Payment {
+  id: string;
+  amount: number;
+  method: 'cash' | 'bank_transfer' | 'qpay' | 'other';
+  created_at: string;
+}
+
+/** bookings хүснэгтийн апп-д хэрэгтэй хэсэг + аялал, төлбөр. */
 export interface Booking {
   id: string;
+  passenger_id: string;
   status: BookingStatus;
   seats: number;
   price: number;
   pickup_address: string | null;
   dropoff_address: string | null;
   created_at: string;
-  trip: { id: string; depart_at: string; status: TripStatus } | null;
+  trip: { id: string; depart_at: string; status: TripStatus; driver_id: string } | null;
+  payments: Payment[];
 }
 
-export const BOOKING_COLUMNS =
-  'id, status, seats, price, pickup_address, dropoff_address, created_at, trip:trips(id, depart_at, status)';
+const BOOKING_BASE =
+  'id, passenger_id, status, seats, price, pickup_address, dropoff_address, created_at, payments(id, amount, method, created_at)';
+export const BOOKING_COLUMNS = `${BOOKING_BASE}, trip:trips(id, depart_at, status, driver_id)`;
+/** Жолоочид: зөвхөн өөрийн аяллын захиалгууд (inner join-оор шүүнэ). */
+export const DRIVER_BOOKING_COLUMNS = `${BOOKING_BASE}, trip:trips!inner(id, depart_at, status, driver_id)`;
+
+export type PaymentStatus = 'unpaid' | 'pending' | 'paid';
+
+/** QPay нэхэмжлэх (одоогоор mock, бэкенд нэмнэ). */
+export interface QpayInvoice {
+  invoiceId: string;
+  amount: number;
+  /** QR-д хувиргах текст */
+  qrText: string;
+  /** Банкны апп нээх холбоосууд */
+  deeplinks: { name: string; link: string }[];
+}
 
 export interface BookingContact {
   full_name: string | null;

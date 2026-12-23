@@ -1,3 +1,5 @@
+import * as Linking from 'expo-linking';
+
 import { env } from '@/config/env';
 import { useAuthStore } from '@/store/auth';
 
@@ -5,6 +7,7 @@ import { mockApi } from './mock';
 import { requireSupabase } from './supabase';
 import {
   BOOKING_COLUMNS,
+  DRIVER_BOOKING_COLUMNS,
   PROFILE_COLUMNS,
   ROUTE_COLUMNS,
   VEHICLE_COLUMNS,
@@ -14,6 +17,8 @@ import {
   type CreateDriverRouteInput,
   type CreateVehicleInput,
   type DriverRoute,
+  type Payment,
+  type QpayInvoice,
   type Profile,
   type RequestBookingInput,
   type RideMatch,
@@ -25,37 +30,73 @@ import {
 
 // Бүх дуудлага Supabase (PostgREST + RPC). .env дутуу бол mock.
 
+async function toSession(
+  accessToken: string,
+  user: { id: string; email?: string },
+  role: UserRole,
+): Promise<Session> {
+  // profiles мөрийг бүртгүүлэхэд триггер автоматаар үүсгэнэ.
+  const { data: profile } = await requireSupabase()
+    .from('profiles')
+    .select(PROFILE_COLUMNS)
+    .eq('id', user.id)
+    .maybeSingle<Profile>();
+  return {
+    accessToken,
+    user: {
+      id: user.id,
+      email: user.email ?? '',
+      name: profile?.full_name ?? undefined,
+      // Нэвтрэх дэлгэц дээр сонгосон үүрэг; profiles.role-ийг дараа тохиргооноос солино.
+      role,
+    },
+  };
+}
+
+/** Нууц үг сэргээх и-мэйлийн холбоос апп-ын энэ дэлгэц рүү буцна. */
+export const PASSWORD_RESET_PATH = 'reset-password';
+
+// Нэвтрэлт: Supabase Auth, и-мэйл + нууц үг.
 export const authApi = {
-  requestOtp: async (phone: string): Promise<void> => {
-    if (env.useMockApi) return mockApi.requestOtp(phone);
-    const { error } = await requireSupabase().auth.signInWithOtp({ phone });
+  signIn: async (email: string, password: string, role: UserRole): Promise<Session> => {
+    if (env.useMockApi) return mockApi.signIn(email, password, role);
+    const { data, error } = await requireSupabase().auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    return toSession(data.session.access_token, data.user, role);
+  },
+
+  /** И-мэйл баталгаажуулалт асаалттай бол null буцаана (и-мэйлээ шалгах хэрэгтэй). */
+  signUp: async (email: string, password: string, role: UserRole): Promise<Session | null> => {
+    if (env.useMockApi) return mockApi.signUp(email, password, role);
+    const { data, error } = await requireSupabase().auth.signUp({ email, password });
+    if (error) throw error;
+    if (!data.session || !data.user) return null;
+    return toSession(data.session.access_token, data.user, role);
+  },
+
+  resetPassword: async (email: string): Promise<void> => {
+    if (env.useMockApi) return mockApi.resetPassword(email);
+    const { error } = await requireSupabase().auth.resetPasswordForEmail(email, {
+      redirectTo: Linking.createURL(PASSWORD_RESET_PATH),
+    });
     if (error) throw error;
   },
 
-  verifyOtp: async (phone: string, code: string, role: UserRole): Promise<Session> => {
-    if (env.useMockApi) return mockApi.verifyOtp(phone, code, role);
+  /** Сэргээх холбоосын токеноор сесс үүсгээд шинэ нууц үг тавина. */
+  updatePasswordFromLink: async (
+    tokens: { accessToken: string; refreshToken: string },
+    newPassword: string,
+  ): Promise<void> => {
+    if (env.useMockApi) return;
     const supabase = requireSupabase();
-    const { data, error } = await supabase.auth.verifyOtp({ phone, token: code, type: 'sms' });
+    const { error: sessionError } = await supabase.auth.setSession({
+      access_token: tokens.accessToken,
+      refresh_token: tokens.refreshToken,
+    });
+    if (sessionError) throw sessionError;
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) throw error;
-    if (!data.session || !data.user) throw new Error('Сесс үүссэнгүй');
-
-    // profiles мөрийг бүртгүүлэхэд триггер автоматаар үүсгэнэ.
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select(PROFILE_COLUMNS)
-      .eq('id', data.user.id)
-      .maybeSingle<Profile>();
-
-    return {
-      accessToken: data.session.access_token,
-      user: {
-        id: data.user.id,
-        phone: data.user.phone ?? phone,
-        name: profile?.full_name ?? undefined,
-        // Нэвтрэх дэлгэц дээр сонгосон үүрэг; profiles.role-ийг дараа тохиргооноос солино.
-        role,
-      },
-    };
+    await supabase.auth.signOut();
   },
 
   signOut: async (): Promise<void> => {
@@ -99,12 +140,26 @@ export const bookingsApi = {
     return data as Booking;
   },
 
-  /** Миний захиалгууд (RLS зөвхөн өөрийнхийг харуулна). */
+  /** Зорчигчийн хувьд миний захиалгууд. */
   listMine: async (): Promise<Booking[]> => {
     if (env.useMockApi) return mockApi.listBookings();
     const { data, error } = await requireSupabase()
       .from('bookings')
       .select(BOOKING_COLUMNS)
+      .eq('passenger_id', currentUserId())
+      .order('created_at', { ascending: false })
+      .returns<Booking[]>();
+    if (error) throw error;
+    return data ?? [];
+  },
+
+  /** Жолоочийн хувьд миний аялалд ирсэн захиалгууд. */
+  listIncoming: async (): Promise<Booking[]> => {
+    if (env.useMockApi) return mockApi.listIncomingBookings();
+    const { data, error } = await requireSupabase()
+      .from('bookings')
+      .select(DRIVER_BOOKING_COLUMNS)
+      .eq('trip.driver_id', currentUserId())
       .order('created_at', { ascending: false })
       .returns<Booking[]>();
     if (error) throw error;
@@ -112,7 +167,7 @@ export const bookingsApi = {
   },
 
   setStatus: async (bookingId: string, status: BookingStatus): Promise<void> => {
-    if (env.useMockApi) return;
+    if (env.useMockApi) return mockApi.setBookingStatus(bookingId, status);
     const { error } = await requireSupabase().rpc('set_booking_status', {
       p_booking_id: bookingId,
       p_status: status,
@@ -211,4 +266,31 @@ export const routesApi = {
       .eq('id', id);
     if (error) throw error;
   },
+};
+
+export const paymentsApi = {
+  /** Жолооч бэлэн мөнгө авснаа баталгаажуулна → payments хүснэгтэд тэмдэглэнэ. */
+  confirmCash: async (booking: Booking): Promise<void> => {
+    if (env.useMockApi) return mockApi.recordPayment(booking.id, 'cash');
+    const me = currentUserId();
+    const { error } = await requireSupabase()
+      .from('payments')
+      .insert({
+        booking_id: booking.id,
+        payer_id: booking.passenger_id,
+        payee_id: me,
+        amount: booking.price,
+        method: 'cash' satisfies Payment['method'],
+        recorded_by: me,
+      });
+    if (error) throw error;
+  },
+
+  // TODO(backend): QPay нэхэмжлэх үүсгэх, төлөлт шалгах RPC/Edge Function нэмэгдмэгц солино.
+  // Одоогоор бодит холболттой үед ч mock.
+  createQpayInvoice: (bookingId: string, amount: number): Promise<QpayInvoice> =>
+    mockApi.createQpayInvoice(bookingId, amount),
+
+  checkQpayInvoice: (invoiceId: string): Promise<'pending' | 'paid'> =>
+    mockApi.checkQpayInvoice(invoiceId),
 };

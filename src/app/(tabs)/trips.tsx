@@ -1,9 +1,11 @@
 import { Link } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { authApi } from '@/api/endpoints';
-import { useMyBookings } from '@/api/queries';
+import { paymentStatus } from '@/api/payment';
+import { useIncomingBookings, useMyBookings } from '@/api/queries';
+import type { Booking } from '@/api/types';
 import { Button } from '@/components/ui';
 import { useAuthStore } from '@/store/auth';
 import { colors, spacing } from '@/theme';
@@ -16,10 +18,11 @@ const formatDateTime = (iso: string) =>
     minute: '2-digit',
   });
 
-// Аялал: миний захиалгууд.
+// Аялал: зорчигчийн захиалгууд ба жолоочид ирсэн хүсэлтүүд.
 export default function TripsScreen() {
   const { t } = useTranslation();
-  const bookings = useMyBookings();
+  const mine = useMyBookings();
+  const incoming = useIncomingBookings();
   const signOut = useAuthStore((s) => s.signOut);
 
   const onLogout = async () => {
@@ -27,20 +30,32 @@ export default function TripsScreen() {
     signOut();
   };
 
-  if (bookings.isLoading) return <ActivityIndicator style={styles.center} />;
+  const sections = [
+    { key: 'mine', title: t('trips.mine'), data: mine.data ?? [], error: mine.isError },
+    {
+      key: 'incoming',
+      title: t('trips.incoming'),
+      data: incoming.data ?? [],
+      error: incoming.isError,
+    },
+  ];
 
   return (
     <View style={styles.root}>
-      <FlatList
-        data={bookings.data ?? []}
+      <SectionList<Booking, (typeof sections)[number]>
+        sections={sections}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        onRefresh={() => bookings.refetch()}
-        refreshing={bookings.isRefetching}
-        ListEmptyComponent={
-          <Text style={styles.muted}>
-            {bookings.isError ? t('common.error') : t('trips.empty')}
-          </Text>
+        refreshing={mine.isRefetching || incoming.isRefetching}
+        onRefresh={() => {
+          void mine.refetch();
+          void incoming.refetch();
+        }}
+        renderSectionHeader={({ section }) => <Text style={styles.section}>{section.title}</Text>}
+        renderSectionFooter={({ section }) =>
+          section.data.length === 0 ? (
+            <Text style={styles.muted}>{section.error ? t('common.error') : t('trips.empty')}</Text>
+          ) : null
         }
         renderItem={({ item }) => (
           <Link href={{ pathname: '/trip/[id]', params: { id: item.id } }} asChild>
@@ -50,7 +65,7 @@ export default function TripsScreen() {
               </Text>
               <Text style={styles.muted}>
                 {item.trip ? formatDateTime(item.trip.depart_at) : ''} · {item.price}₮ ·{' '}
-                {t(`booking.status.${item.status}`)}
+                {t(`booking.status.${item.status}`)} · {t(`payment.status.${paymentStatus(item)}`)}
               </Text>
             </Pressable>
           </Link>
@@ -65,8 +80,14 @@ export default function TripsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1 },
   list: { padding: spacing.md, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  section: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
   row: { paddingVertical: spacing.sm + 4, borderBottomWidth: 1, borderColor: colors.border },
   name: { fontSize: 16, fontWeight: '600', color: colors.text },
   muted: { color: colors.muted },

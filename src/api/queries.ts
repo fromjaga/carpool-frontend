@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { authApi, bookingsApi, ridesApi, routesApi, vehiclesApi } from './endpoints';
+import { authApi, bookingsApi, paymentsApi, ridesApi, routesApi, vehiclesApi } from './endpoints';
 import type {
+  Booking,
   BookingStatus,
   CreateDriverRouteInput,
   CreateVehicleInput,
@@ -13,20 +14,28 @@ import type {
 export const queryKeys = {
   rides: (input: RideSearchInput | null) => ['rides', input] as const,
   bookings: ['bookings'] as const,
+  incoming: ['bookings', 'incoming'] as const,
   contact: (bookingId: string) => ['booking-contact', bookingId] as const,
   vehicles: ['vehicles'] as const,
   routes: ['routes'] as const,
 };
 
-export function useRequestOtp() {
-  return useMutation({ mutationFn: (phone: string) => authApi.requestOtp(phone) });
+type Credentials = { email: string; password: string; role: UserRole };
+
+export function useSignIn() {
+  return useMutation({
+    mutationFn: (v: Credentials) => authApi.signIn(v.email, v.password, v.role),
+  });
 }
 
-export function useVerifyOtp() {
+export function useSignUp() {
   return useMutation({
-    mutationFn: (v: { phone: string; code: string; role: UserRole }) =>
-      authApi.verifyOtp(v.phone, v.code, v.role),
+    mutationFn: (v: Credentials) => authApi.signUp(v.email, v.password, v.role),
   });
+}
+
+export function useResetPassword() {
+  return useMutation({ mutationFn: (email: string) => authApi.resetPassword(email) });
 }
 
 export function useRideSearch(input: RideSearchInput | null) {
@@ -47,6 +56,33 @@ export function useRequestBooking() {
 
 export function useMyBookings() {
   return useQuery({ queryKey: queryKeys.bookings, queryFn: bookingsApi.listMine });
+}
+
+export function useIncomingBookings() {
+  return useQuery({ queryKey: queryKeys.incoming, queryFn: bookingsApi.listIncoming });
+}
+
+export function useConfirmCash() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (booking: Booking) => paymentsApi.confirmCash(booking),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
+  });
+}
+
+export function useCreateQpayInvoice() {
+  return useMutation({
+    mutationFn: (v: { bookingId: string; amount: number }) =>
+      paymentsApi.createQpayInvoice(v.bookingId, v.amount),
+  });
+}
+
+export function useCheckQpayInvoice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (invoiceId: string) => paymentsApi.checkQpayInvoice(invoiceId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
+  });
 }
 
 export function useSetBookingStatus() {
