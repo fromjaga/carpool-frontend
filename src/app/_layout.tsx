@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LogoTitle } from '@/components/Logo';
+import { PhoneFrame } from '@/components/PhoneFrame';
 import { colors } from '@/theme';
 
 export default function RootLayout() {
@@ -18,14 +19,16 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            headerTintColor: colors.primary,
-            headerTitle: () => <LogoTitle />,
-            contentStyle: { backgroundColor: colors.background },
-          }}
-        />
+        <PhoneFrame>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              headerTintColor: colors.primary,
+              headerTitle: () => <LogoTitle />,
+              contentStyle: { backgroundColor: colors.background },
+            }}
+          />
+        </PhoneFrame>
       </QueryClientProvider>
     </SafeAreaProvider>
   );
