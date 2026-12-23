@@ -13,6 +13,7 @@ import { isMockQpay, type Booking } from '@/api/types';
 import { Button, Card, Muted, Pill } from '@/components/ui';
 import { formatMoney } from '@/lib/format';
 import { colors, font, spacing } from '@/theme';
+import { errorMessage } from '@/lib/errorMessage';
 
 const PAYABLE = ['accepted', 'picked_up', 'completed'];
 
@@ -117,7 +118,7 @@ export function PassengerPayment({ booking }: { booking: Booking }) {
       )}
       {(createInvoice.error ?? mockPay.error ?? createPayment.error) && (
         <Text style={styles.error}>
-          {(createInvoice.error ?? mockPay.error ?? createPayment.error)?.message}
+          {errorMessage(createInvoice.error ?? mockPay.error ?? createPayment.error)}
         </Text>
       )}
     </Card>

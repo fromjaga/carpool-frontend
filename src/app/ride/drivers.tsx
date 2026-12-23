@@ -10,6 +10,7 @@ import { Button, Card, Muted } from '@/components/ui';
 import { formatTime } from '@/lib/format';
 import { useRideStore } from '@/store/ride';
 import { colors, font, spacing } from '@/theme';
+import { errorMessage } from '@/lib/errorMessage';
 
 // Жолооч сонгох: "Таны замаар явах N жолооч", карт бүр → хүсэлт илгээх.
 export default function DriversScreen() {
@@ -77,7 +78,7 @@ export default function DriversScreen() {
               contentContainerStyle={styles.list}
             />
           )}
-          {rides.isError && <Text style={styles.error}>{rides.error.message}</Text>}
+          {rides.isError && <Text style={styles.error}>{errorMessage(rides.error)}</Text>}
         </View>
       </MapWithPanel>
     </>

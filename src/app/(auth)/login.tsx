@@ -9,6 +9,7 @@ import { Logo } from '@/components/Logo';
 import { Button, Input } from '@/components/ui';
 import { useAuthStore } from '@/store/auth';
 import { APP_NAME, APP_SLOGAN, colors, font, spacing } from '@/theme';
+import { errorMessage } from '@/lib/errorMessage';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -92,7 +93,7 @@ export default function LoginScreen() {
               </Link>
             </>
           )}
-          {error && <Text style={styles.error}>{error.message || t('common.error')}</Text>}
+          {error && <Text style={styles.error}>{errorMessage(error)}</Text>}
         </View>
       </ScrollView>
     </SafeAreaView>

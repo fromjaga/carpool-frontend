@@ -10,6 +10,7 @@ import { Logo } from '@/components/Logo';
 import { Button, Chip, Input, Title } from '@/components/ui';
 import { useAuthStore } from '@/store/auth';
 import { colors, font, spacing } from '@/theme';
+import { errorMessage } from '@/lib/errorMessage';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -83,9 +84,7 @@ export default function SignUpScreen() {
             {t('auth.haveAccount')}
           </Text>
           {notice && <Text style={styles.notice}>{notice}</Text>}
-          {signUp.error && (
-            <Text style={styles.error}>{signUp.error.message || t('common.error')}</Text>
-          )}
+          {signUp.error && <Text style={styles.error}>{errorMessage(signUp.error)}</Text>}
         </View>
       </ScrollView>
     </SafeAreaView>

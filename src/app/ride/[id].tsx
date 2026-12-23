@@ -19,6 +19,7 @@ import { formatMmSs, PASSENGER_REQUEST_SEC, useCountdown } from '@/hooks/useCoun
 import { formatTime } from '@/lib/format';
 import { useRideStore } from '@/store/ride';
 import { colors, font, spacing } from '@/theme';
+import { errorMessage } from '@/lib/errorMessage';
 
 // Зорчигчийн нэг аялал: хүлээх (2:00) → явж буй → төгсгөл (төлбөр, үнэлгээ).
 export default function RideScreen() {
@@ -210,7 +211,7 @@ function Finished({ booking }: { booking: Booking }) {
               })
             }
           />
-          {rate.error && <Text style={styles.error}>{rate.error.message}</Text>}
+          {rate.error && <Text style={styles.error}>{errorMessage(rate.error)}</Text>}
         </Card>
       )}
       <Button

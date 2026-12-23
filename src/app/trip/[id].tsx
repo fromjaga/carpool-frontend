@@ -18,6 +18,7 @@ import { isMockQpay, type BookingStatus, type PaymentMethod } from '@/api/types'
 import { Button, Chip } from '@/components/ui';
 import { useAuthStore } from '@/store/auth';
 import { colors, spacing } from '@/theme';
+import { errorMessage } from '@/lib/errorMessage';
 
 // Жолоочийн хийж болох дараагийн төлөв.
 const DRIVER_NEXT: Partial<Record<BookingStatus, BookingStatus[]>> = {
@@ -198,7 +199,7 @@ export default function TripDetailScreen() {
           onPress={() => setStatus.mutate({ bookingId: booking.id, status: 'cancelled' })}
         />
       )}
-      {anyError && <Text style={styles.error}>{anyError.message || t('common.error')}</Text>}
+      {anyError && <Text style={styles.error}>{errorMessage(anyError)}</Text>}
     </ScrollView>
   );
 }

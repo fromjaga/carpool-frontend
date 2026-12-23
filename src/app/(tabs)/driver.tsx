@@ -16,6 +16,7 @@ import { Button, Card, Muted, Pill, ProgressBar } from '@/components/ui';
 import { DRIVER_REQUEST_SEC, formatMmSs, useCountdown } from '@/hooks/useCountdown';
 import { formatTime } from '@/lib/format';
 import { colors, font, radius, spacing } from '@/theme';
+import { errorMessage } from '@/lib/errorMessage';
 
 const isFresh = (b: Booking) =>
   Date.now() - new Date(b.created_at).getTime() < DRIVER_REQUEST_SEC * 1000;
@@ -125,7 +126,7 @@ function RequestSheet({ booking, more }: { booking: Booking; more: number }) {
         onPress={() => act('rejected')}
       />
       {more > 0 && <Muted>{t('driverOnline.more', { count: more })}</Muted>}
-      {setStatus.error && <Text style={styles.error}>{setStatus.error.message}</Text>}
+      {setStatus.error && <Text style={styles.error}>{errorMessage(setStatus.error)}</Text>}
     </Card>
   );
 }

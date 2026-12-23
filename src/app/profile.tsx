@@ -9,6 +9,7 @@ import { Button, Chip, Input, Title } from '@/components/ui';
 import { setLanguage } from '@/i18n';
 import { useAuthStore } from '@/store/auth';
 import { colors, spacing } from '@/theme';
+import { errorMessage } from '@/lib/errorMessage';
 
 const PHONE_RE = /^(\+976)?\d{8}$/;
 
@@ -38,7 +39,7 @@ export default function ProfileScreen() {
         {profile.data ? (
           <ProfileForm initial={profile.data} onboarding={Boolean(onboarding)} />
         ) : profile.isError ? (
-          <Text style={styles.error}>{profile.error.message || t('common.error')}</Text>
+          <Text style={styles.error}>{errorMessage(profile.error)}</Text>
         ) : (
           <ActivityIndicator />
         )}
@@ -98,9 +99,7 @@ function ProfileForm({ initial, onboarding }: { initial: MyProfile; onboarding: 
 
       <Button title={t('profile.save')} onPress={onSave} disabled={!valid || update.isPending} />
       {update.isSuccess && !onboarding && <Text style={styles.ok}>{t('profile.saved')}</Text>}
-      {update.error && (
-        <Text style={styles.error}>{update.error.message || t('common.error')}</Text>
-      )}
+      {update.error && <Text style={styles.error}>{errorMessage(update.error)}</Text>}
     </>
   );
 }

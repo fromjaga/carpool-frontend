@@ -14,6 +14,7 @@ import { Avatar } from '@/components/Avatar';
 import { Button, Card, Muted, Pill, Title } from '@/components/ui';
 import { formatMoney } from '@/lib/format';
 import { colors, font, spacing } from '@/theme';
+import { errorMessage } from '@/lib/errorMessage';
 
 const IN_TRIP = ['accepted', 'picked_up', 'completed'];
 
@@ -71,7 +72,7 @@ export default function TripEndScreen() {
         )}
         {(setTripStatus.error ?? setBookingStatus.error) && (
           <Text style={styles.error}>
-            {(setTripStatus.error ?? setBookingStatus.error)?.message}
+            {errorMessage(setTripStatus.error ?? setBookingStatus.error)}
           </Text>
         )}
       </View>
@@ -123,7 +124,7 @@ function PassengerRow({ booking }: { booking: Booking }) {
       {isCash && !paid && !pendingCash && <Muted>{t('payment.waitingPassengerCash')}</Muted>}
       {/* TODO(backend): "Аваагүй"-г бүртгэх RPC алга — одоогоор зөвхөн дэлгэц дээр тэмдэглэнэ. */}
       {notReceived && <Text style={styles.warn}>{t('tripEnd.notReceivedNote')}</Text>}
-      {confirmCash.error && <Text style={styles.error}>{confirmCash.error.message}</Text>}
+      {confirmCash.error && <Text style={styles.error}>{errorMessage(confirmCash.error)}</Text>}
     </Card>
   );
 }

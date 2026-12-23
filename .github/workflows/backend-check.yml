@@ -1,0 +1,19 @@
+# Бодит Supabase бэкенд дээр бүртгүүлэх, нэвтрэх, профайл шалгах (гараар ажиллуулна).
+name: Backend check
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Sign up, sign in, my_profile
+        run: node scripts/backend-check.mjs

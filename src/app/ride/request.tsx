@@ -10,6 +10,7 @@ import { Button, Card, Chip, Muted, Stepper, Title } from '@/components/ui';
 import { formatMoney, formatTime } from '@/lib/format';
 import { useRideStore } from '@/store/ride';
 import { colors, font, spacing } from '@/theme';
+import { errorMessage } from '@/lib/errorMessage';
 
 // Хүсэлт илгээх: маршрут, цаг, үнэ, төлбөр (QPay / Бэлэн).
 export default function RequestScreen() {
@@ -102,7 +103,7 @@ export default function RequestScreen() {
             disabled={request.isPending}
             onPress={onSend}
           />
-          {request.error && <Text style={styles.error}>{request.error.message}</Text>}
+          {request.error && <Text style={styles.error}>{errorMessage(request.error)}</Text>}
         </View>
       </ScrollView>
     </>
