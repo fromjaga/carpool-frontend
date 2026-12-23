@@ -22,10 +22,8 @@ interface RequestOptions {
 }
 
 function buildUrl(path: string, query?: RequestOptions['query']): string {
-  const url = new URL(
-    path.replace(/^\//, ''),
-    env.apiUrl.endsWith('/') ? env.apiUrl : `${env.apiUrl}/`,
-  );
+  // Бэкендийн өөрийн endpoint-ууд Supabase Edge Functions дээр байна гэж үзэв.
+  const url = new URL(path.replace(/^\//, ''), `${env.supabaseUrl}/functions/v1/`);
   Object.entries(query ?? {}).forEach(([key, value]) => {
     if (value !== undefined) url.searchParams.set(key, String(value));
   });
@@ -37,7 +35,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const token = useAuthStore.getState().session?.accessToken;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (env.apiAnonKey) headers.apikey = env.apiAnonKey;
+  if (env.supabaseAnonKey) headers.apikey = env.supabaseAnonKey;
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const response = await fetch(buildUrl(path, options.query), {

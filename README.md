@@ -21,7 +21,7 @@ cp .env.example .env      # утгуудаа бөглөнө (заавал биш
 npm start                 # QR кодыг Expo Go-гоор уншуулна
 ```
 
-`.env`-д `EXPO_PUBLIC_API_URL` хоосон эсвэл `EXPO_PUBLIC_USE_MOCK_API=true` бол апп хуурамч (mock) өгөгдлөөр ажиллана —
+`.env`-д `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` байхгүй эсвэл `EXPO_PUBLIC_USE_MOCK_API=true` бол апп хуурамч (mock) өгөгдлөөр ажиллана —
 бэкендгүйгээр бүх дэлгэцийг үзэж болно. Нэвтрэхэд дурын 8+ оронтой дугаар, дурын код хийнэ.
 
 Google Maps түлхүүр (`GOOGLE_MAPS_*`) зөвхөн native build (`npx expo run:android`, EAS Build)-д хэрэгтэй.
