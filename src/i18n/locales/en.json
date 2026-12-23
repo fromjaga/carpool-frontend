@@ -1,0 +1,52 @@
+{
+  "common": {
+    "loading": "Loading…",
+    "error": "Something went wrong",
+    "retry": "Retry",
+    "submit": "Submit",
+    "logout": "Log out"
+  },
+  "auth": {
+    "title": "Sign in",
+    "phone": "Phone number",
+    "sendCode": "Get code",
+    "code": "SMS code",
+    "verify": "Verify",
+    "role": "I am a …",
+    "passenger": "Passenger",
+    "driver": "Driver"
+  },
+  "tabs": {
+    "passenger": "Find a ride",
+    "driver": "Route",
+    "trips": "Trips"
+  },
+  "passenger": {
+    "title": "Where to?",
+    "destination": "Where are you going?",
+    "search": "Search",
+    "results": "Matching drivers",
+    "empty": "No matching drivers",
+    "seats": "{{count}} seats",
+    "price": "₮{{price}}"
+  },
+  "driver": {
+    "title": "Register route",
+    "origin": "From (home)",
+    "destination": "To (work)",
+    "departure": "Departure time (e.g. 08:00)",
+    "seats": "Free seats",
+    "price": "Price per person (₮)",
+    "save": "Save",
+    "saved": "Route saved"
+  },
+  "trips": {
+    "title": "Trips",
+    "empty": "No trips yet",
+    "detail": "Trip details"
+  },
+  "location": {
+    "denied": "Location permission denied",
+    "unavailable": "Location unavailable"
+  }
+}

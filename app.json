@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Карпул",
+    "slug": "carpool",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "mn.carpool.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Ойролцоох жолооч, зорчигчийг олохын тулд таны байршлыг ашиглана."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "mn.carpool.app",
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-localization",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Ойролцоох жолооч, зорчигчийг олохын тулд таны байршлыг ашиглана."
+        }
+      ]
+    ],
+    "scheme": "carpool",
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
