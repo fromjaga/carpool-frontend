@@ -12,6 +12,9 @@ concurrency:
   group: android-apk-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -57,3 +60,18 @@ jobs:
           name: zamdaa-apk
           path: out/*.apk
           retention-days: 14
+
+      # Шууд татах нийтийн холбоос (Jagaa зөвшөөрсөн, 2026-12-23):
+      # https://github.com/fromjaga/carpool-frontend/releases/download/latest-apk/zamdaa.apk
+      - name: Publish latest-apk release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp out/*.apk zamdaa.apk
+          NOTES="Замдаа APK, commit ${GITHUB_SHA::7}, $(date -u +'%Y-%m-%d %H:%M UTC'). Тест build (debug keystore)."
+          if ! gh release view latest-apk >/dev/null 2>&1; then
+            gh release create latest-apk --prerelease --title "Замдаа APK (сүүлийн)" --notes "$NOTES" --target "$GITHUB_SHA"
+          else
+            gh release edit latest-apk --notes "$NOTES"
+          fi
+          gh release upload latest-apk zamdaa.apk --clobber
