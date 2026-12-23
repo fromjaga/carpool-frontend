@@ -1,221 +1,268 @@
-import { Link } from 'expo-router';
-import { useState } from 'react';
+import { Link, router } from 'expo-router';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { useCreateRoute, useMyRoutes, useMyVehicles, useSetRouteActive } from '@/api/queries';
-import type { Coordinates, Weekday } from '@/api/types';
+import {
+  useIncomingBookings,
+  useMyRoutes,
+  useMyVehicles,
+  useSetBookingStatus,
+} from '@/api/queries';
+import type { Booking } from '@/api/types';
+import { Avatar } from '@/components/Avatar';
 import { MapWithPanel } from '@/components/MapWithPanel';
-import { Button, Chip, Input, Title } from '@/components/ui';
-import { colors, spacing } from '@/theme';
+import { Button, Card, Muted, Pill, ProgressBar } from '@/components/ui';
+import { DRIVER_REQUEST_SEC, formatMmSs, useCountdown } from '@/hooks/useCountdown';
+import { formatTime } from '@/lib/format';
+import { colors, font, radius, spacing } from '@/theme';
 
-type PickMode = 'home' | 'work' | 'waypoint';
+const isFresh = (b: Booking) =>
+  Date.now() - new Date(b.created_at).getTime() < DRIVER_REQUEST_SEC * 1000;
 
-const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 7];
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-// Жолооч: машин сонгож, газрын зураг дээр гэр → ажлын замаа тэмдэглэж маршрут бүртгэнэ.
-export default function DriverScreen() {
+// Жолооч онлайн: газрын зураг, шинэ хүсэлтийн sheet (0:45), дараагийн зогсоолууд.
+export default function DriverOnline() {
   const { t } = useTranslation();
+  const incoming = useIncomingBookings();
   const vehicles = useMyVehicles();
   const routes = useMyRoutes();
-  const createRoute = useCreateRoute();
-  const setRouteActive = useSetRouteActive();
 
-  const [mode, setMode] = useState<PickMode>('home');
-  const [home, setHome] = useState<Coordinates | null>(null);
-  const [work, setWork] = useState<Coordinates | null>(null);
-  const [waypoints, setWaypoints] = useState<Coordinates[]>([]);
-  const [vehicleId, setVehicleId] = useState<string | null>(null);
-  const [title, setTitle] = useState('');
-  const [departTime, setDepartTime] = useState('08:00');
-  const [seats, setSeats] = useState('3');
-  const [price, setPrice] = useState('3000');
-  const [weekdays, setWeekdays] = useState<Weekday[]>([1, 2, 3, 4, 5]);
+  // Ирж буй хүсэлтийг 5 секунд тутам шалгана (Realtime дараа нь).
+  const { refetch } = incoming;
+  useEffect(() => {
+    const id = setInterval(() => void refetch(), 5000);
+    return () => clearInterval(id);
+  }, [refetch]);
 
-  const activeVehicles = vehicles.data?.filter((v) => v.is_active) ?? [];
-  // Сонгоогүй бол эхний идэвхтэй машин.
-  const vehicle = activeVehicles.find((v) => v.id === vehicleId) ?? activeVehicles[0];
-
-  const onMapPress = (coords: Coordinates) => {
-    if (mode === 'home') {
-      setHome(coords);
-      setMode(work ? 'waypoint' : 'work');
-    } else if (mode === 'work') {
-      setWork(coords);
-      setMode('waypoint');
-    } else {
-      setWaypoints((w) => [...w, coords]);
-    }
-  };
-
-  const clearPoints = () => {
-    setHome(null);
-    setWork(null);
-    setWaypoints([]);
-    setMode('home');
-  };
-
-  const path = [home, ...waypoints, work].filter((p): p is Coordinates => p !== null);
-  const seatsNum = Number(seats);
-  const priceNum = Number(price);
-  const maxSeats = vehicle?.seats ?? 8;
-  const errors = [
-    !home || !work ? t('driver.needPoints') : null,
-    !vehicle ? t('driver.needVehicle') : null,
-    !TIME_RE.test(departTime) ? t('driver.badTime') : null,
-    !Number.isInteger(seatsNum) || seatsNum < 1 || seatsNum > maxSeats
-      ? t('driver.badSeats', { max: maxSeats })
-      : null,
-    !Number.isInteger(priceNum) || priceNum < 0 ? t('driver.badPrice') : null,
-    weekdays.length === 0 ? t('driver.needDays') : null,
-  ].filter(Boolean) as string[];
-
-  const onSave = () => {
-    if (errors.length || !vehicle) return;
-    createRoute.mutate(
-      {
-        vehicleId: vehicle.id,
-        title: title.trim() || undefined,
-        path,
-        departTime,
-        seats: seatsNum,
-        price: priceNum,
-        weekdays,
-      },
-      { onSuccess: clearPoints },
-    );
-  };
-
-  const toggleDay = (d: Weekday) =>
-    setWeekdays((days) =>
-      days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => a - b),
-    );
-
-  const markers = [
-    home && { key: 'home', coordinate: home, title: t('driver.home'), color: 'green' },
-    work && { key: 'work', coordinate: work, title: t('driver.work'), color: 'red' },
-    ...waypoints.map((c, i) => ({ key: `wp${i}`, coordinate: c, color: 'orange' })),
-  ].filter(Boolean) as { key: string; coordinate: Coordinates; title?: string; color?: string }[];
+  const all = incoming.data ?? [];
+  const requests = all.filter((b) => b.status === 'requested' && isFresh(b));
+  const active = all.filter((b) => ['accepted', 'picked_up'].includes(b.status));
+  const noSetup = (vehicles.data?.length ?? 0) === 0 || (routes.data?.length ?? 0) === 0;
 
   return (
-    <MapWithPanel mapProps={{ onPressCoordinate: onMapPress, markers, polyline: path }}>
-      <ScrollView contentContainerStyle={styles.panel} keyboardShouldPersistTaps="handled">
-        <Title>{t('driver.title')}</Title>
+    <MapWithPanel>
+      <ScrollView contentContainerStyle={styles.panel}>
+        {requests[0] ? (
+          <RequestSheet key={requests[0].id} booking={requests[0]} more={requests.length - 1} />
+        ) : (
+          <View style={styles.online}>
+            <View style={styles.dot} />
+            <Text style={styles.onlineText}>{t('driverOnline.waiting')}</Text>
+          </View>
+        )}
 
-        <Text style={styles.label}>{t('driver.tapMode')}</Text>
-        <View style={styles.chips}>
-          {(['home', 'work', 'waypoint'] as const).map((m) => (
-            <Chip
-              key={m}
-              label={t(`driver.${m}`)}
-              selected={mode === m}
-              onPress={() => setMode(m)}
-            />
-          ))}
-          <Chip label={t('driver.clear')} onPress={clearPoints} />
-        </View>
-        <Text style={styles.muted}>{t('driver.pointsHint', { count: waypoints.length })}</Text>
+        {active.length > 0 && <Stops bookings={active} />}
 
-        <Text style={styles.label}>{t('driver.vehicle')}</Text>
-        <View style={styles.chips}>
-          {activeVehicles.map((v) => (
-            <Chip
-              key={v.id}
-              label={`${v.plate_number} (${v.seats})`}
-              selected={v.id === vehicle?.id}
-              onPress={() => setVehicleId(v.id)}
-            />
-          ))}
+        {noSetup && (
+          <Card style={styles.setup}>
+            <Text style={styles.name}>{t('driverOnline.setupTitle')}</Text>
+            <Muted>{t('driverOnline.setupText')}</Muted>
+          </Card>
+        )}
+        <View style={styles.links}>
+          <Link href="/route" style={styles.link}>
+            {t('driverOnline.routes', { count: routes.data?.length ?? 0 })}
+          </Link>
           <Link href="/vehicles" style={styles.link}>
-            {t('vehicles.manage')}
+            {t('driverOnline.vehicles', { count: vehicles.data?.length ?? 0 })}
           </Link>
         </View>
-
-        <Input placeholder={t('driver.routeTitle')} value={title} onChangeText={setTitle} />
-        <Input
-          placeholder={t('driver.departure')}
-          value={departTime}
-          onChangeText={setDepartTime}
-        />
-        <Input
-          placeholder={t('driver.seats')}
-          keyboardType="number-pad"
-          value={seats}
-          onChangeText={setSeats}
-        />
-        <Input
-          placeholder={t('driver.price')}
-          keyboardType="number-pad"
-          value={price}
-          onChangeText={setPrice}
-        />
-
-        <Text style={styles.label}>{t('driver.days')}</Text>
-        <View style={styles.chips}>
-          {WEEKDAYS.map((d) => (
-            <Chip
-              key={d}
-              label={t(`weekday.${d}`)}
-              selected={weekdays.includes(d)}
-              onPress={() => toggleDay(d)}
-            />
-          ))}
-        </View>
-
-        {errors.map((e) => (
-          <Text key={e} style={styles.muted}>
-            • {e}
-          </Text>
-        ))}
-        <Button
-          title={t('driver.save')}
-          onPress={onSave}
-          disabled={createRoute.isPending || errors.length > 0}
-        />
-        {createRoute.isSuccess && <Text style={styles.ok}>{t('driver.saved')}</Text>}
-        {createRoute.isError && <Text style={styles.error}>{t('common.error')}</Text>}
-
-        <Text style={[styles.label, styles.section]}>{t('driver.myRoutes')}</Text>
-        {routes.data?.length === 0 && <Text style={styles.muted}>{t('driver.noRoutes')}</Text>}
-        {routes.data?.map((r) => (
-          <View key={r.id} style={styles.routeRow}>
-            <View style={styles.flex}>
-              <Text style={styles.name}>
-                {r.title ?? t('driver.untitled')} · {r.depart_time.slice(0, 5)}
-              </Text>
-              <Text style={styles.muted}>
-                {r.price}₮ · {r.seats} · {r.weekdays.map((d) => t(`weekday.${d}`)).join(' ')}
-              </Text>
-            </View>
-            <Chip
-              label={r.is_active ? t('driver.active') : t('driver.paused')}
-              selected={r.is_active}
-              onPress={() => setRouteActive.mutate({ id: r.id, isActive: !r.is_active })}
-            />
-          </View>
-        ))}
       </ScrollView>
     </MapWithPanel>
   );
 }
 
+/** 3. Шинэ хүсэлтийн sheet: тоолуур 0:45, зорчигч + үнэлгээ, тосох/буулгах, Хүлээж авах · үнэ. */
+function RequestSheet({ booking, more }: { booking: Booking; more: number }) {
+  const { t } = useTranslation();
+  const remaining = useCountdown(booking.created_at, DRIVER_REQUEST_SEC);
+  const setStatus = useSetBookingStatus();
+  const handled = useRef(false);
+
+  // Хариугүй 0:45 өнгөрвөл татгалзсанд тооцно → зорчигчид дараагийн жолооч санал болгогдоно.
+  useEffect(() => {
+    if (remaining === 0 && !handled.current) {
+      handled.current = true;
+      setStatus.mutate({ bookingId: booking.id, status: 'rejected' });
+    }
+  }, [remaining, booking.id, setStatus]);
+
+  const act = (status: 'accepted' | 'rejected') => {
+    handled.current = true;
+    setStatus.mutate({ bookingId: booking.id, status });
+  };
+
+  return (
+    <Card style={styles.sheet}>
+      <View style={styles.sheetHead}>
+        <Text style={styles.sheetTitle}>{t('driverOnline.newRequest')}</Text>
+        <Pill tone="warning" label={`⏱ ${formatMmSs(remaining)}`} />
+      </View>
+      <ProgressBar value={remaining / DRIVER_REQUEST_SEC} />
+      <View style={styles.row}>
+        <Avatar name={booking.passenger?.full_name} />
+        <View style={styles.flex}>
+          <Text style={styles.name}>{booking.passenger?.full_name ?? '—'}</Text>
+          <Text style={styles.meta}>
+            <Text style={styles.star}>★</Text> {booking.passenger?.rating_avg?.toFixed(1) ?? '—'} ·{' '}
+            {t('passenger.seats', { count: booking.seats })} ·{' '}
+            {t(`payment.method.${booking.payment_method}`)}
+          </Text>
+        </View>
+      </View>
+      <Text style={styles.route}>● {booking.pickup_address ?? '—'}</Text>
+      <Text style={styles.route}>◆ {booking.dropoff_address ?? '—'}</Text>
+      {booking.trip && <Muted>{formatTime(booking.trip.depart_at)}</Muted>}
+      <Button
+        title={t('driverOnline.accept', { price: booking.price })}
+        disabled={setStatus.isPending}
+        onPress={() => act('accepted')}
+      />
+      <Button
+        variant="secondary"
+        title={t('driverOnline.reject')}
+        disabled={setStatus.isPending}
+        onPress={() => act('rejected')}
+      />
+      {more > 0 && <Muted>{t('driverOnline.more', { count: more })}</Muted>}
+      {setStatus.error && <Text style={styles.error}>{setStatus.error.message}</Text>}
+    </Card>
+  );
+}
+
+type Stop = { booking: Booking; kind: 'pickup' | 'dropoff' };
+
+/** 4. Аялал — "Дараагийн зогсоол" дугаартай жагсаалт (тосох/буулгах). */
+function Stops({ bookings }: { bookings: Booking[] }) {
+  const { t } = useTranslation();
+  const setStatus = useSetBookingStatus();
+
+  // Аялал бүрээр: эхлээд тосох (accepted), дараа нь буулгах (picked_up).
+  const trips = useMemo(() => {
+    const byTrip = new Map<string, Booking[]>();
+    bookings.forEach((b) => {
+      const key = b.trip?.id ?? b.id;
+      byTrip.set(key, [...(byTrip.get(key) ?? []), b]);
+    });
+    return [...byTrip.entries()]
+      .map(([tripId, list]) => {
+        const sorted = [...list].sort((a, b) => a.created_at.localeCompare(b.created_at));
+        const stops: Stop[] = [
+          ...sorted
+            .filter((b) => b.status === 'accepted')
+            .map((b) => ({ booking: b, kind: 'pickup' as const })),
+          ...sorted.map((b) => ({ booking: b, kind: 'dropoff' as const })),
+        ];
+        return { tripId, departAt: list[0].trip?.depart_at, stops };
+      })
+      .sort((a, b) => (a.departAt ?? '').localeCompare(b.departAt ?? ''));
+  }, [bookings]);
+
+  return (
+    <>
+      {trips.map(({ tripId, departAt, stops }) => (
+        <Card key={tripId}>
+          <View style={styles.sheetHead}>
+            <Text style={styles.sheetTitle}>{t('driverTrip.nextStop')}</Text>
+            {departAt && <Pill label={formatTime(departAt)} />}
+          </View>
+          {stops.map(({ booking, kind }, i) => {
+            const name = booking.passenger?.full_name ?? '—';
+            const isNext = i === 0;
+            return (
+              <View key={`${booking.id}-${kind}`} style={[styles.stop, isNext && styles.stopNext]}>
+                <View style={[styles.num, isNext && styles.numNext]}>
+                  <Text style={[styles.numText, isNext && styles.numTextNext]}>{i + 1}</Text>
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.name}>
+                    {t(`driverTrip.${kind}`)} · {name}
+                  </Text>
+                  <Muted>
+                    {kind === 'pickup'
+                      ? (booking.pickup_address ?? '—')
+                      : (booking.dropoff_address ?? '—')}
+                  </Muted>
+                </View>
+              </View>
+            );
+          })}
+          {stops[0] && (
+            <Button
+              title={
+                stops[0].kind === 'pickup'
+                  ? t('driverTrip.pickedUp', { name: stops[0].booking.passenger?.full_name ?? '' })
+                  : t('driverTrip.droppedOff', {
+                      name: stops[0].booking.passenger?.full_name ?? '',
+                    })
+              }
+              disabled={setStatus.isPending}
+              onPress={() =>
+                setStatus.mutate({
+                  bookingId: stops[0].booking.id,
+                  status: stops[0].kind === 'pickup' ? 'picked_up' : 'completed',
+                })
+              }
+            />
+          )}
+          <Button
+            variant="secondary"
+            title={t('driverTrip.finish')}
+            onPress={() => router.push({ pathname: '/trip-end/[tripId]', params: { tripId } })}
+          />
+        </Card>
+      ))}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   panel: { padding: spacing.md },
-  label: { color: colors.text, fontWeight: '600', marginBottom: spacing.xs },
-  section: { marginTop: spacing.lg },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm },
-  link: { color: colors.primary, paddingVertical: spacing.xs + 2 },
-  muted: { color: colors.muted, marginBottom: spacing.xs },
-  name: { fontSize: 16, fontWeight: '600', color: colors.text },
-  routeRow: {
+  online: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.card,
+    backgroundColor: colors.primaryLight,
+    marginBottom: spacing.sm,
   },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
+  onlineText: { color: colors.primaryDark, fontWeight: font.medium },
+  sheet: { borderRadius: radius.sheet, padding: spacing.md },
+  sheetHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sheetTitle: { fontSize: 17, fontWeight: font.medium, color: colors.text },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
   flex: { flex: 1 },
-  ok: { color: colors.primary },
-  error: { color: colors.danger },
+  name: { fontSize: font.large, fontWeight: font.medium, color: colors.text },
+  meta: { fontSize: font.small, color: colors.muted, marginTop: 2 },
+  star: { color: colors.star },
+  route: { fontSize: font.large, color: colors.text, marginBottom: 2 },
+  stop: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    alignItems: 'center',
+  },
+  stopNext: {
+    backgroundColor: colors.primaryLight,
+    borderRadius: radius.card,
+    paddingHorizontal: spacing.sm,
+  },
+  num: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  numNext: { backgroundColor: colors.primary, borderColor: colors.primary },
+  numText: { color: colors.muted, fontWeight: font.medium },
+  numTextNext: { color: colors.white },
+  setup: { backgroundColor: colors.warningBg, borderColor: colors.warningBg },
+  links: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.sm },
+  link: { color: colors.primary, fontSize: font.large },
+  error: { color: colors.error },
 });

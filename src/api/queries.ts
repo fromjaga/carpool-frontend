@@ -5,19 +5,22 @@ import {
   bookingsApi,
   paymentsApi,
   profileApi,
+  ratingsApi,
   ridesApi,
+  tripsApi,
   routesApi,
   vehiclesApi,
 } from './endpoints';
 import type {
   BookingStatus,
+  CreateRatingInput,
+  TripStatus,
   PaymentMethod,
   UpdateProfileInput,
   CreateDriverRouteInput,
   CreateVehicleInput,
   RequestBookingInput,
   RideSearchInput,
-  UserRole,
 } from './types';
 
 export const queryKeys = {
@@ -29,18 +32,14 @@ export const queryKeys = {
   routes: ['routes'] as const,
 };
 
-type Credentials = { email: string; password: string; role: UserRole };
-
 export function useSignIn() {
   return useMutation({
-    mutationFn: (v: Credentials) => authApi.signIn(v.email, v.password, v.role),
+    mutationFn: (v: { email: string; password: string }) => authApi.signIn(v.email, v.password),
   });
 }
 
 export function useSignUp() {
-  return useMutation({
-    mutationFn: (v: Credentials) => authApi.signUp(v.email, v.password, v.role),
-  });
+  return useMutation({ mutationFn: authApi.signUp });
 }
 
 export function useResetPassword() {
@@ -73,7 +72,11 @@ export function useIncomingBookings() {
 
 function useInvalidateBookings() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: queryKeys.bookings });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
+      queryClient.invalidateQueries({ queryKey: ['booking'] }),
+    ]);
 }
 
 export function useCreatePayment() {
@@ -141,7 +144,10 @@ export function useSetBookingStatus() {
   return useMutation({
     mutationFn: (v: { bookingId: string; status: BookingStatus }) =>
       bookingsApi.setStatus(v.bookingId, v.status),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
+    onSuccess: (_d, v) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bookings });
+      void queryClient.invalidateQueries({ queryKey: ['booking', v.bookingId] });
+    },
   });
 }
 
@@ -182,5 +188,39 @@ export function useSetRouteActive() {
   return useMutation({
     mutationFn: (v: { id: string; isActive: boolean }) => routesApi.setActive(v.id, v.isActive),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.routes }),
+  });
+}
+
+/** Нэг захиалга; хүлээх, явж буй үед байнга шинэчилнэ. */
+export function useBooking(id: string, refetchMs?: number) {
+  return useQuery({
+    queryKey: ['booking', id],
+    queryFn: () => bookingsApi.get(id),
+    refetchInterval: refetchMs ?? false,
+  });
+}
+
+export function useSetTripStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { tripId: string; status: TripStatus }) =>
+      tripsApi.setStatus(v.tripId, v.status),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
+  });
+}
+
+export function useHasRated(bookingId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['rated', bookingId],
+    queryFn: () => ratingsApi.hasRated(bookingId),
+    enabled,
+  });
+}
+
+export function useCreateRating() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateRatingInput) => ratingsApi.create(input),
+    onSuccess: (_d, v) => queryClient.setQueryData(['rated', v.bookingId], true),
   });
 }

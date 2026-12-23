@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Карпул",
-    "slug": "carpool",
+    "name": "Замдаа",
+    "slug": "zamdaa",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -10,12 +10,12 @@
       "supportsTablet": true,
       "bundleIdentifier": "mn.carpool.app",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Ойролцоох жолооч, зорчигчийг олохын тулд таны байршлыг ашиглана."
+        "NSLocationWhenInUseUsageDescription": "Замдаа таны замаар явах жолооч, зорчигчийг олохын тулд байршлыг ашиглана."
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#E1F5EE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -25,7 +25,11 @@
       "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single",
+      "name": "Замдаа",
+      "themeColor": "#0F6E56"
     },
     "plugins": [
       "expo-router",
@@ -33,13 +37,19 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Ойролцоох жолооч, зорчигчийг олохын тулд таны байршлыг ашиглана."
+          "locationWhenInUsePermission": "Замдаа таны замаар явах жолооч, зорчигчийг олохын тулд байршлыг ашиглана."
         }
       ]
     ],
     "scheme": "carpool",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#E1F5EE"
+    },
+    "primaryColor": "#0F6E56"
   }
 }

@@ -6,16 +6,9 @@ import { authApi } from '@/api/endpoints';
 import { useIncomingBookings, useMyBookings } from '@/api/queries';
 import type { Booking } from '@/api/types';
 import { Button } from '@/components/ui';
+import { formatDateTime } from '@/lib/format';
 import { useAuthStore } from '@/store/auth';
 import { colors, spacing } from '@/theme';
-
-const formatDateTime = (iso: string) =>
-  new Date(iso).toLocaleString('mn-MN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 
 // Аялал: зорчигчийн захиалгууд ба жолоочид ирсэн хүсэлтүүд.
 export default function TripsScreen() {
@@ -56,8 +49,15 @@ export default function TripsScreen() {
             <Text style={styles.muted}>{section.error ? t('common.error') : t('trips.empty')}</Text>
           ) : null
         }
-        renderItem={({ item }) => (
-          <Link href={{ pathname: '/trip/[id]', params: { id: item.id } }} asChild>
+        renderItem={({ item, section }) => (
+          <Link
+            href={
+              section.key === 'mine'
+                ? { pathname: '/ride/[id]', params: { id: item.id } }
+                : { pathname: '/trip/[id]', params: { id: item.id } }
+            }
+            asChild
+          >
             <Pressable style={styles.row}>
               <Text style={styles.name}>
                 {item.pickup_address ?? '—'} → {item.dropoff_address ?? '—'}

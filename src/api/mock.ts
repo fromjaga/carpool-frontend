@@ -12,6 +12,8 @@ import type {
   UpdateProfileInput,
   RideMatch,
   Session,
+  CreateRatingInput,
+  TripStatus,
   UserRole,
   Vehicle,
 } from './types';
@@ -34,8 +36,17 @@ const bookings: Booking[] = [
     passenger_id: 'u1',
     payment_method: 'qpay',
     payment_status: 'unpaid',
-    trip: { id: 't1', depart_at: inMinutes(30), status: 'scheduled', driver_id: 'd1' },
+    trip: {
+      id: 't1',
+      route_id: 'r1',
+      depart_at: inMinutes(30),
+      status: 'scheduled',
+      driver_id: 'd1',
+      driver: { full_name: 'Бат', rating_avg: 4.8 },
+      vehicle: { make: 'Toyota', model: 'Prius', color: 'саарал', plate_number: '1234УБА' },
+    },
     payments: [],
+    passenger: { full_name: 'Та', rating_avg: null },
   },
   {
     id: 'b2',
@@ -48,12 +59,22 @@ const bookings: Booking[] = [
     passenger_id: 'p2',
     payment_method: 'cash',
     payment_status: 'unpaid',
-    trip: { id: 't2', depart_at: inMinutes(45), status: 'scheduled', driver_id: 'u1' },
+    trip: {
+      id: 't2',
+      route_id: 'r9',
+      depart_at: inMinutes(45),
+      status: 'scheduled',
+      driver_id: 'u1',
+      driver: { full_name: 'Та', rating_avg: null },
+      vehicle: null,
+    },
     payments: [],
+    passenger: { full_name: 'Сараа', rating_avg: 4.9 },
   },
 ];
 
 const vehicles: Vehicle[] = [];
+const ratedBookings = new Set<string>();
 
 const profile: MyProfile = {
   id: 'u1',
@@ -136,11 +157,15 @@ export const mockApi = {
       payment_status: 'unpaid',
       trip: {
         id: match.trip_id ?? 't-new',
+        route_id: match.route_id,
         depart_at: match.depart_at,
         status: 'scheduled',
         driver_id: match.driver_id,
+        driver: { full_name: match.driver_name, rating_avg: match.driver_rating },
+        vehicle: null,
       },
       payments: [],
+      passenger: { full_name: 'Та', rating_avg: null },
     };
     bookings.unshift(booking);
     return booking;
@@ -188,6 +213,33 @@ export const mockApi = {
   async listBookings(): Promise<Booking[]> {
     await delay();
     return bookings.filter((b) => b.passenger_id === 'u1');
+  },
+
+  async getBooking(id: string): Promise<Booking | null> {
+    await delay(150);
+    const b = bookings.find((x) => x.id === id);
+    // Mock: жолооч 5 секундын дараа зөвшөөрнө.
+    if (b && b.status === 'requested' && b.passenger_id === 'u1') {
+      if (Date.now() - new Date(b.created_at).getTime() > 5000) b.status = 'accepted';
+    }
+    return b ? { ...b } : null;
+  },
+
+  async setTripStatus(tripId: string, status: TripStatus): Promise<void> {
+    await delay(150);
+    bookings.forEach((b) => {
+      if (b.trip?.id === tripId) b.trip.status = status;
+    });
+  },
+
+  async createRating(input: CreateRatingInput): Promise<void> {
+    await delay();
+    ratedBookings.add(input.bookingId);
+  },
+
+  async hasRated(bookingId: string): Promise<boolean> {
+    await delay(100);
+    return ratedBookings.has(bookingId);
   },
 
   async listIncomingBookings(): Promise<Booking[]> {

@@ -63,7 +63,7 @@ export function CurrentLocationMap({
           <Marker key={m.key} coordinate={m.coordinate} title={m.title} pinColor={m.color} />
         ))}
         {polyline && polyline.length > 1 && (
-          <Polyline coordinates={polyline} strokeColor={colors.primary} strokeWidth={4} />
+          <Polyline coordinates={polyline} strokeColor={colors.accent} strokeWidth={4} />
         )}
       </MapView>
       {location.status !== 'ready' && (

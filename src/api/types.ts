@@ -157,15 +157,41 @@ export interface Booking {
   created_at: string;
   payment_method: PaymentMethod;
   payment_status: PaymentStatus;
-  trip: { id: string; depart_at: string; status: TripStatus; driver_id: string } | null;
+  trip: BookingTrip | null;
   payments: Payment[];
+  /** Жолоочид харагдах зорчигчийн нэр, үнэлгээ. */
+  passenger: PersonSummary | null;
+}
+
+export interface PersonSummary {
+  full_name: string | null;
+  rating_avg: number | null;
+}
+
+export interface BookingTrip {
+  id: string;
+  route_id: string;
+  depart_at: string;
+  status: TripStatus;
+  driver_id: string;
+  driver: PersonSummary | null;
+  vehicle: Pick<Vehicle, 'make' | 'model' | 'color' | 'plate_number'> | null;
 }
 
 const BOOKING_BASE =
-  'id, passenger_id, status, seats, price, pickup_address, dropoff_address, created_at, payment_method, payment_status, payments(id, amount, method, status, paid_at, created_at)';
-export const BOOKING_COLUMNS = `${BOOKING_BASE}, trip:trips(id, depart_at, status, driver_id)`;
+  'id, passenger_id, status, seats, price, pickup_address, dropoff_address, created_at, payment_method, payment_status, payments(id, amount, method, status, paid_at, created_at), passenger:profiles!bookings_passenger_id_fkey(full_name, rating_avg)';
+const TRIP_FIELDS =
+  'id, route_id, depart_at, status, driver_id, driver:profiles(full_name, rating_avg), vehicle:vehicles(make, model, color, plate_number)';
+export const BOOKING_COLUMNS = `${BOOKING_BASE}, trip:trips(${TRIP_FIELDS})`;
 /** Жолоочид: зөвхөн өөрийн аяллын захиалгууд (inner join-оор шүүнэ). */
-export const DRIVER_BOOKING_COLUMNS = `${BOOKING_BASE}, trip:trips!inner(id, depart_at, status, driver_id)`;
+export const DRIVER_BOOKING_COLUMNS = `${BOOKING_BASE}, trip:trips!inner(${TRIP_FIELDS})`;
+
+export interface CreateRatingInput {
+  bookingId: string;
+  rateeId: string;
+  stars: number;
+  comment?: string;
+}
 
 /** create_qpay_invoice RPC-ийн мөр. */
 export interface QpayInvoice {

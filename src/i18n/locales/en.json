@@ -4,7 +4,8 @@
     "error": "Something went wrong",
     "retry": "Retry",
     "submit": "Submit",
-    "logout": "Log out"
+    "logout": "Log out",
+    "back": "Back"
   },
   "auth": {
     "role": "I am a …",
@@ -20,22 +21,25 @@
     "resetSubmit": "Send reset link",
     "toSignIn": "Sign in",
     "toSignUp": "Create an account",
-    "toReset": "Forgot password?",
+    "toReset": "Forgot password",
     "checkEmail": "Account created. Check your email to confirm, then sign in.",
     "resetSent": "We emailed you a password reset link.",
     "newPasswordTitle": "New password",
     "savePassword": "Save",
     "passwordUpdated": "Password changed. Sign in with your new password.",
-    "badResetLink": "This link is invalid or expired. Request a new reset link."
+    "badResetLink": "This link is invalid or expired. Request a new reset link.",
+    "passwordPlain": "Password",
+    "haveAccount": "Have an account? Sign in"
   },
   "tabs": {
-    "passenger": "Find a ride",
-    "driver": "Route",
-    "trips": "Trips"
+    "passenger": "Home",
+    "driver": "Drive",
+    "trips": "History",
+    "earnings": "Earnings"
   },
   "passenger": {
     "title": "Where to?",
-    "destination": "Destination name (optional)",
+    "destination": "Destination name",
     "search": "Search",
     "results": "Matching drivers",
     "empty": "No matching drivers",
@@ -44,7 +48,10 @@
     "tapMap": "Tap the map to set your destination",
     "dropoffSet": "Destination set",
     "book": "Book",
-    "requested": "Request sent"
+    "requested": "Request sent",
+    "whereTo": "Where to?",
+    "pinned": "Pinned point",
+    "findDrivers": "Find drivers"
   },
   "driver": {
     "title": "Register route",
@@ -113,7 +120,8 @@
     "color": "Color",
     "seats": "Passenger seats (1-8)",
     "save": "Save",
-    "seatsCount": "{{count}} seats"
+    "seatsCount": "{{count}} seats",
+    "license": "Driver's licence number"
   },
   "weekday": {
     "1": "Mon",
@@ -146,7 +154,9 @@
     "payCash": "Pay ₮{{amount}} in cash",
     "payDriverCash": "Give the driver ₮{{amount}} in cash. The driver will confirm.",
     "waitingPassengerCash": "The passenger hasn't registered a cash payment yet.",
-    "paidOk": "Paid"
+    "paidOk": "Paid",
+    "paidShort": "paid",
+    "qpayAfterAccept": "Pay with QPay after the driver accepts."
   },
   "profile": {
     "title": "Profile",
@@ -162,5 +172,82 @@
     },
     "save": "Save",
     "saved": "Saved"
+  },
+  "map": {
+    "webTitle": "The map shows in the app",
+    "webTap": "Tap here to pick a test point",
+    "webPoints": "{{count}} points picked"
+  },
+  "places": {
+    "home": "Home",
+    "work": "Work",
+    "saveAs": "+ {{place}}"
+  },
+  "drivers": {
+    "count": "{{count}} drivers on your route",
+    "sendTo": "Send request to {{name}}",
+    "emptyTitle": "No matching drivers right now",
+    "emptyText": "Try another time or search again later.",
+    "waitlist": "Waitlist (coming soon)"
+  },
+  "ride": {
+    "requestTitle": "Send request",
+    "myLocation": "My location",
+    "time": "Departs",
+    "seats": "Seats",
+    "price": "Price",
+    "cashNote": "With cash, pay the driver when you get off.",
+    "waitingTitle": "Waiting for {{name}}",
+    "waitingText": "If time runs out, we'll suggest the next driver.",
+    "rejectedTitle": "The driver didn't accept",
+    "noAnswerTitle": "The driver didn't answer",
+    "nextDriverText": "Let's look at the next driver on your route.",
+    "nextDriver": "Next driver",
+    "backHome": "Home",
+    "accepted": "Driver accepted",
+    "onTheWay": "On the way",
+    "finishedTitle": "Trip finished"
+  },
+  "rating": {
+    "question": "How was your trip with {{name}}?",
+    "comment": "Comment (optional)",
+    "submit": "Send",
+    "thanks": "Thanks for rating!"
+  },
+  "driverOnline": {
+    "waiting": "Online · waiting for requests",
+    "newRequest": "New request",
+    "accept": "Accept · ₮{{price}}",
+    "reject": "Decline",
+    "more": "{{count}} more requests",
+    "setupTitle": "Add your vehicle and route first",
+    "setupText": "Passengers can't find you without a route.",
+    "routes": "Routes ({{count}})",
+    "vehicles": "Vehicles ({{count}})"
+  },
+  "driverTrip": {
+    "nextStop": "Next stop",
+    "pickup": "Pick up",
+    "dropoff": "Drop off",
+    "pickedUp": "Picked up {{name}}",
+    "droppedOff": "Dropped off {{name}}",
+    "finish": "Finish trip"
+  },
+  "tripEnd": {
+    "title": "Trip finished",
+    "total": "Total",
+    "finish": "Finish trip",
+    "done": "Done",
+    "cashReceived": "Cash received",
+    "cashNotReceived": "Not received",
+    "notReceivedNote": "Noted. Please contact the passenger."
+  },
+  "earnings": {
+    "week": "Last 7 days",
+    "trips": "Trips",
+    "passengers": "{{count}} passengers · {{paid}} paid",
+    "rating": "Rating",
+    "withdraw": "Withdraw to bank",
+    "soon": "Coming soon"
   }
 }

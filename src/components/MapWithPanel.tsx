@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useIsTablet } from '@/hooks/useIsTablet';
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 import { CurrentLocationMap, type CurrentLocationMapProps } from './CurrentLocationMap';
 
 /**
- * Утсан дээр: газрын зураг дээр, самбар доор.
- * Таблет дээр: самбар зүүн талд, газрын зураг баруун талд.
+ * Утсан дээр: газрын зураг дээр, самбар (sheet) доор.
+ * Таблет дээр: хоёр багана — зүүн газрын зураг (3/5), баруун жагсаалт/карт (2/5).
  */
 export function MapWithPanel({
   children,
@@ -24,19 +24,28 @@ export function MapWithPanel({
       <View style={isTablet ? styles.mapTablet : styles.mapPhone}>
         <CurrentLocationMap {...mapProps} />
       </View>
-      <View style={[styles.panel, isTablet ? styles.panelTablet : styles.panelPhone]}>
-        {children}
-      </View>
+      <View style={isTablet ? styles.panelTablet : styles.panelPhone}>{children}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  row: { flexDirection: 'row-reverse' },
+  row: { flexDirection: 'row' },
   mapPhone: { flex: 1 },
   mapTablet: { flex: 3 },
-  panel: { backgroundColor: colors.background },
-  panelPhone: { flex: 1, borderTopWidth: 1, borderColor: colors.border },
-  panelTablet: { flex: 2, maxWidth: 420, borderRightWidth: 1, borderColor: colors.border },
+  panelPhone: {
+    flex: 1.2,
+    marginTop: -radius.sheet,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    backgroundColor: colors.background,
+    overflow: 'hidden',
+  },
+  panelTablet: {
+    flex: 2,
+    borderLeftWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+  },
 });

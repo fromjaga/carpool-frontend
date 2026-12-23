@@ -17,6 +17,8 @@ export default function VehiclesScreen() {
   const [model, setModel] = useState('');
   const [color, setColor] = useState('');
   const [seats, setSeats] = useState('4');
+  // TODO(backend): жолооны үнэмлэхний дугаар хадгалах талбар алга — одоогоор илгээхгүй.
+  const [license, setLicense] = useState('');
 
   const seatsNum = Number(seats);
   const valid =
@@ -67,6 +69,12 @@ export default function VehiclesScreen() {
           <Input placeholder={t('vehicles.make')} value={make} onChangeText={setMake} />
           <Input placeholder={t('vehicles.model')} value={model} onChangeText={setModel} />
           <Input placeholder={t('vehicles.color')} value={color} onChangeText={setColor} />
+          <Input
+            placeholder={t('vehicles.license')}
+            value={license}
+            onChangeText={setLicense}
+            autoCapitalize="characters"
+          />
           <Input
             placeholder={t('vehicles.seats')}
             keyboardType="number-pad"

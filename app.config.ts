@@ -7,8 +7,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   return {
     ...config,
-    name: config.name ?? 'Карпул',
-    slug: config.slug ?? 'carpool',
+    name: config.name ?? 'Замдаа',
+    slug: config.slug ?? 'zamdaa',
     plugins: [
       ...(config.plugins ?? []),
       ['react-native-maps', { iosGoogleMapsApiKey, androidGoogleMapsApiKey }],

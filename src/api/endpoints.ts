@@ -15,6 +15,8 @@ import {
   type BookingContact,
   type BookingStatus,
   type CreateDriverRouteInput,
+  type CreateRatingInput,
+  type TripStatus,
   type CreateVehicleInput,
   type DriverRoute,
   type MyProfile,
@@ -34,10 +36,13 @@ import {
 
 // Бүх дуудлага Supabase (PostgREST + RPC). .env дутуу бол mock.
 
+/** Апп-ын навигацид: 'both' бол зорчигчоор эхэлнэ. */
+const homeRole = (role: UserRole | undefined): UserRole =>
+  role === 'driver' ? 'driver' : 'passenger';
+
 async function toSession(
   accessToken: string,
   user: { id: string; email?: string },
-  role: UserRole,
 ): Promise<Session> {
   // profiles мөрийг бүртгүүлэхэд триггер автоматаар үүсгэнэ.
   const { data: profile } = await requireSupabase()
@@ -51,8 +56,7 @@ async function toSession(
       id: user.id,
       email: user.email ?? '',
       name: profile?.full_name ?? undefined,
-      // Нэвтрэх дэлгэц дээр сонгосон үүрэг; profiles.role-ийг дараа тохиргооноос солино.
-      role,
+      role: homeRole(profile?.role),
     },
   };
 }
@@ -62,20 +66,40 @@ export const PASSWORD_RESET_PATH = 'reset-password';
 
 // Нэвтрэлт: Supabase Auth, и-мэйл + нууц үг.
 export const authApi = {
-  signIn: async (email: string, password: string, role: UserRole): Promise<Session> => {
-    if (env.useMockApi) return mockApi.signIn(email, password, role);
+  signIn: async (email: string, password: string): Promise<Session> => {
+    if (env.useMockApi) return mockApi.signIn(email, password, 'passenger');
     const { data, error } = await requireSupabase().auth.signInWithPassword({ email, password });
     if (error) throw error;
-    return toSession(data.session.access_token, data.user, role);
+    return toSession(data.session.access_token, data.user);
   },
 
-  /** И-мэйл баталгаажуулалт асаалттай бол null буцаана (и-мэйлээ шалгах хэрэгтэй). */
-  signUp: async (email: string, password: string, role: UserRole): Promise<Session | null> => {
-    if (env.useMockApi) return mockApi.signUp(email, password, role);
-    const { data, error } = await requireSupabase().auth.signUp({ email, password });
+  /** Бүртгүүлээд нэр, дүрийг профайлд хадгална. Баталгаажуулалт асаалттай бол null. */
+  signUp: async (input: {
+    fullName: string;
+    email: string;
+    password: string;
+    role: UserRole;
+  }): Promise<Session | null> => {
+    if (env.useMockApi) {
+      await mockApi.updateMyProfile({ fullName: input.fullName, role: input.role });
+      return mockApi.signUp(input.email, input.password, input.role);
+    }
+    const supabase = requireSupabase();
+    const { data, error } = await supabase.auth.signUp({
+      email: input.email,
+      password: input.password,
+      options: { data: { full_name: input.fullName } },
+    });
     if (error) throw error;
     if (!data.session || !data.user) return null;
-    return toSession(data.session.access_token, data.user, role);
+    await supabase.rpc('update_my_profile', {
+      p_full_name: input.fullName,
+      p_phone: null,
+      p_role: input.role,
+      p_avatar_url: null,
+    });
+    const session = await toSession(data.session.access_token, data.user);
+    return { ...session, user: { ...session.user, role: homeRole(input.role) } };
   },
 
   resetPassword: async (email: string): Promise<void> => {
@@ -156,6 +180,17 @@ export const bookingsApi = {
       .returns<Booking[]>();
     if (error) throw error;
     return data ?? [];
+  },
+
+  get: async (id: string): Promise<Booking | null> => {
+    if (env.useMockApi) return mockApi.getBooking(id);
+    const { data, error } = await requireSupabase()
+      .from('bookings')
+      .select(BOOKING_COLUMNS)
+      .eq('id', id)
+      .maybeSingle<Booking>();
+    if (error) throw error;
+    return data;
   },
 
   /** Жолоочийн хувьд миний аялалд ирсэн захиалгууд. */
@@ -342,5 +377,41 @@ export const profileApi = {
     });
     if (error) throw error;
     return data as MyProfile;
+  },
+};
+
+export const tripsApi = {
+  /** Жолооч аяллын төлөвийг шууд шинэчилнэ (in_progress, completed, cancelled). */
+  setStatus: async (tripId: string, status: TripStatus): Promise<void> => {
+    if (env.useMockApi) return mockApi.setTripStatus(tripId, status);
+    const { error } = await requireSupabase().from('trips').update({ status }).eq('id', tripId);
+    if (error) throw error;
+  },
+};
+
+export const ratingsApi = {
+  create: async (input: CreateRatingInput): Promise<void> => {
+    if (env.useMockApi) return mockApi.createRating(input);
+    const { error } = await requireSupabase()
+      .from('ratings')
+      .insert({
+        booking_id: input.bookingId,
+        rater_id: currentUserId(),
+        ratee_id: input.rateeId,
+        stars: input.stars,
+        comment: input.comment || null,
+      });
+    if (error) throw error;
+  },
+
+  hasRated: async (bookingId: string): Promise<boolean> => {
+    if (env.useMockApi) return mockApi.hasRated(bookingId);
+    const { count, error } = await requireSupabase()
+      .from('ratings')
+      .select('id', { count: 'exact', head: true })
+      .eq('booking_id', bookingId)
+      .eq('rater_id', currentUserId());
+    if (error) throw error;
+    return (count ?? 0) > 0;
   },
 };
