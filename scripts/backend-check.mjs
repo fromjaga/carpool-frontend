@@ -26,6 +26,17 @@ const step = (name, ok, detail) => {
 const errText = (e) =>
   JSON.stringify({ message: e.message, code: e.code, status: e.status, name: e.name });
 
+// 0006 шалгалт: функц байгаа эсэх (PGRST202 = байхгүй). Юу ч үүсгэхгүй.
+const ZERO = '00000000-0000-0000-0000-000000000000';
+for (const [fn, args] of [
+  ['trip_bookings', { p_trip_id: ZERO }],
+  ['mark_cash_not_received', { p_payment_id: ZERO }],
+]) {
+  const r = await supabase.rpc(fn, args);
+  const missing = r.error?.code === 'PGRST202';
+  step(`0006 ${fn}`, !missing, r.error ? errText(r.error) : 'дуудагдсан');
+}
+
 const up = await supabase.auth.signUp({
   email,
   password,
