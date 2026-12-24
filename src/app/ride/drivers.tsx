@@ -63,6 +63,8 @@ export default function DriversScreen() {
                           {formatTime(item.depart_at)}
                           {'  ·  '}
                           {t('passenger.seats', { count: item.seats_available })}
+                          {item.extra_minutes != null &&
+                            `  ·  ${t('drivers.detour', { count: item.extra_minutes })}`}
                         </Text>
                         <Text style={styles.meta}>{item.vehicle_label}</Text>
                       </View>

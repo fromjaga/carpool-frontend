@@ -55,13 +55,20 @@ function ProfileForm({ initial, onboarding }: { initial: MyProfile; onboarding: 
   const [fullName, setFullName] = useState(initial.full_name ?? '');
   const [phone, setPhone] = useState(initial.phone ?? '');
   const [role, setRole] = useState<UserRole>(initial.role);
+  const [license, setLicense] = useState(initial.driver_license_no ?? '');
+  const drives = role === 'driver' || role === 'both';
 
   const phoneClean = phone.replace(/\s/g, '');
   const valid = fullName.trim().length > 0 && PHONE_RE.test(phoneClean);
 
   const onSave = () =>
     update.mutate(
-      { fullName: fullName.trim(), phone: phoneClean, role },
+      {
+        fullName: fullName.trim(),
+        phone: phoneClean,
+        role,
+        driverLicenseNo: drives && license.trim() ? license.trim().toUpperCase() : undefined,
+      },
       {
         onSuccess: () => {
           if (onboarding) {
@@ -96,6 +103,17 @@ function ProfileForm({ initial, onboarding }: { initial: MyProfile; onboarding: 
           />
         ))}
       </View>
+      {drives && (
+        <>
+          <Input
+            placeholder={t('vehicles.license')}
+            value={license}
+            onChangeText={setLicense}
+            autoCapitalize="characters"
+          />
+          <Text style={styles.muted}>{t('profile.licenseHint')}</Text>
+        </>
+      )}
 
       <Button title={t('profile.save')} onPress={onSave} disabled={!valid || update.isPending} />
       {update.isSuccess && !onboarding && <Text style={styles.ok}>{t('profile.saved')}</Text>}

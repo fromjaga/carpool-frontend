@@ -7,11 +7,13 @@ import { mockApi } from './mock';
 import { requireSupabase } from './supabase';
 import {
   BOOKING_COLUMNS,
-  DRIVER_BOOKING_COLUMNS,
+  TRIP_FIELDS,
   PROFILE_COLUMNS,
   ROUTE_COLUMNS,
   VEHICLE_COLUMNS,
   type Booking,
+  type BookingTrip,
+  type TripBookingRow,
   type BookingContact,
   type BookingStatus,
   type CreateDriverRouteInput,
@@ -193,17 +195,59 @@ export const bookingsApi = {
     return data;
   },
 
-  /** Жолоочийн хувьд миний аялалд ирсэн захиалгууд. */
+  /**
+   * Жолооч: миний аяллуудын захиалга (0006). Хүсэлтийг bookings хүснэгтээс уншихгүй,
+   * аялал бүрт trip_bookings RPC дуудна; бэлэн төлбөрийн id-г payments-оос авна.
+   */
   listIncoming: async (): Promise<Booking[]> => {
     if (env.useMockApi) return mockApi.listIncomingBookings();
-    const { data, error } = await requireSupabase()
-      .from('bookings')
-      .select(DRIVER_BOOKING_COLUMNS)
-      .eq('trip.driver_id', currentUserId())
-      .order('created_at', { ascending: false })
-      .returns<Booking[]>();
-    if (error) throw error;
-    return data ?? [];
+    const sb = requireSupabase();
+    const since = new Date(Date.now() - 30 * 86400_000).toISOString();
+    const trips = await sb
+      .from('trips')
+      .select(TRIP_FIELDS)
+      .eq('driver_id', currentUserId())
+      .gte('depart_at', since)
+      .order('depart_at', { ascending: false })
+      .limit(30)
+      .returns<BookingTrip[]>();
+    if (trips.error) throw trips.error;
+    const lists = await Promise.all(
+      (trips.data ?? []).map(async (trip) => {
+        const { data, error } = await sb.rpc('trip_bookings', { p_trip_id: trip.id });
+        if (error) throw error;
+        return ((data ?? []) as TripBookingRow[]).map((r) => tripBookingToBooking(r, trip));
+      }),
+    );
+    const all = lists.flat();
+    if (all.length > 0) {
+      const { data: pays, error } = await sb
+        .from('payments')
+        .select('id, booking_id, amount, method, status, paid_at, created_at')
+        .in(
+          'booking_id',
+          all.map((b) => b.id),
+        )
+        .returns<(Payment & { booking_id: string })[]>();
+      if (error) throw error;
+      for (const p of pays ?? []) all.find((b) => b.id === p.booking_id)?.payments.push(p);
+    }
+    return all.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  },
+
+  /** Жолоочийн аялалд шинэ хүсэлт ирэхэд (trips.pending_requests) onChange дуудна. */
+  subscribeIncoming: (onChange: () => void): (() => void) => {
+    if (env.useMockApi) return () => {};
+    const sb = requireSupabase();
+    const channel = sb
+      .channel(`driver-trips-${currentUserId()}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'trips', filter: `driver_id=eq.${currentUserId()}` },
+        onChange,
+      )
+      .subscribe();
+    return () => void sb.removeChannel(channel);
   },
 
   setStatus: async (bookingId: string, status: BookingStatus): Promise<void> => {
@@ -329,6 +373,15 @@ export const paymentsApi = {
     if (error) throw error;
   },
 
+  /** Жолооч бэлэн мөнгө аваагүй → failed; зорчигч дахин төлж болно. */
+  markCashNotReceived: async (paymentId: string): Promise<void> => {
+    if (env.useMockApi) return mockApi.markCashNotReceived(paymentId);
+    const { error } = await requireSupabase().rpc('mark_cash_not_received', {
+      p_payment_id: paymentId,
+    });
+    if (error) throw error;
+  },
+
   /** QPay нэхэмжлэх; хүлээгдэж буй нэхэмжлэх байвал түүнийг буцаана. */
   createQpayInvoice: async (bookingId: string): Promise<QpayInvoice> => {
     if (env.useMockApi) return mockApi.createQpayInvoice(bookingId);
@@ -374,6 +427,7 @@ export const profileApi = {
       p_phone: input.phone ?? null,
       p_role: input.role ?? null,
       p_avatar_url: null,
+      p_driver_license_no: input.driverLicenseNo ?? null,
     });
     if (error) throw error;
     return data as MyProfile;
@@ -415,3 +469,29 @@ export const ratingsApi = {
     return (count ?? 0) > 0;
   },
 };
+
+const point = (lat: number | null, lng: number | null) =>
+  lat != null && lng != null ? { latitude: lat, longitude: lng } : null;
+
+/** trip_bookings мөрийг апп-ын Booking болгоно (цэг, хаяг null байж болно). */
+export function tripBookingToBooking(r: TripBookingRow, trip: BookingTrip): Booking {
+  return {
+    id: r.booking_id,
+    passenger_id: r.passenger_id,
+    status: r.status,
+    seats: r.seats,
+    price: r.price,
+    pickup_address: r.pickup_address,
+    dropoff_address: r.dropoff_address,
+    created_at: r.created_at,
+    payment_method: r.payment_method,
+    payment_status: r.payment_status,
+    trip,
+    payments: [],
+    passenger: { full_name: r.passenger_name, rating_avg: r.passenger_rating },
+    expires_at: r.expires_at,
+    extra_minutes: r.extra_minutes,
+    pickup_point: point(r.pickup_lat, r.pickup_lng),
+    dropoff_point: point(r.dropoff_lat, r.dropoff_lng),
+  };
+}

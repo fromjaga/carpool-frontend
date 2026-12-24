@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   useBookingContact,
   useConfirmCash,
+  useMarkCashNotReceived,
   useCreatePayment,
   useCreateQpayInvoice,
   useIncomingBookings,
@@ -45,6 +46,7 @@ export default function TripDetailScreen() {
   const setStatus = useSetBookingStatus();
   const createPayment = useCreatePayment();
   const confirmCash = useConfirmCash();
+  const markNotReceived = useMarkCashNotReceived();
   const createInvoice = useCreateQpayInvoice();
   const mockPay = useMockQpayPay();
 
@@ -71,12 +73,14 @@ export default function TripDetailScreen() {
     setStatus.isPending ||
     createPayment.isPending ||
     confirmCash.isPending ||
+    markNotReceived.isPending ||
     createInvoice.isPending ||
     mockPay.isPending;
   const anyError =
     setStatus.error ??
     createPayment.error ??
     confirmCash.error ??
+    markNotReceived.error ??
     createInvoice.error ??
     mockPay.error;
 
@@ -120,6 +124,14 @@ export default function TripDetailScreen() {
           title={t('payment.confirmCash', { amount: pendingCash.amount })}
           disabled={busy}
           onPress={() => confirmCash.mutate(pendingCash.id)}
+        />
+      )}
+      {isDriver && pendingCash && (
+        <Button
+          variant="secondary"
+          title={t('tripEnd.cashNotReceived')}
+          disabled={busy}
+          onPress={() => markNotReceived.mutate(pendingCash.id)}
         />
       )}
       {isDriver && payable && !paid && !pendingCash && booking.payment_method === 'cash' && (

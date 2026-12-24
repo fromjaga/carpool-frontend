@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   useConfirmCash,
+  useMarkCashNotReceived,
   useIncomingBookings,
   useSetBookingStatus,
   useSetTripStatus,
@@ -83,10 +84,14 @@ export default function TripEndScreen() {
 function PassengerRow({ booking }: { booking: Booking }) {
   const { t } = useTranslation();
   const confirmCash = useConfirmCash();
-  const [notReceived, setNotReceived] = useState(false);
+  const markNotReceived = useMarkCashNotReceived();
   const paid = booking.payment_status === 'paid';
   const isCash = booking.payment_method === 'cash';
   const pendingCash = booking.payments.find((p) => p.method === 'cash' && p.status === 'pending');
+  const lastCash = booking.payments.filter((p) => p.method === 'cash').at(-1);
+  const notReceived = !pendingCash && lastCash?.status === 'failed';
+  const busy = confirmCash.isPending || markNotReceived.isPending;
+  const error = confirmCash.error ?? markNotReceived.error;
 
   return (
     <Card>
@@ -105,26 +110,28 @@ function PassengerRow({ booking }: { booking: Booking }) {
         )}
       </View>
 
-      {isCash && !paid && !notReceived && (
+      {isCash && !paid && pendingCash && (
         <View style={styles.actions}>
           <Button
             style={styles.flex}
             title={t('tripEnd.cashReceived')}
-            disabled={!pendingCash || confirmCash.isPending}
-            onPress={() => pendingCash && confirmCash.mutate(pendingCash.id)}
+            disabled={busy}
+            onPress={() => confirmCash.mutate(pendingCash.id)}
           />
           <Button
             style={styles.flex}
             variant="secondary"
             title={t('tripEnd.cashNotReceived')}
-            onPress={() => setNotReceived(true)}
+            disabled={busy}
+            onPress={() => markNotReceived.mutate(pendingCash.id)}
           />
         </View>
       )}
-      {isCash && !paid && !pendingCash && <Muted>{t('payment.waitingPassengerCash')}</Muted>}
-      {/* TODO(backend): "Аваагүй"-г бүртгэх RPC алга — одоогоор зөвхөн дэлгэц дээр тэмдэглэнэ. */}
+      {isCash && !paid && !pendingCash && !notReceived && (
+        <Muted>{t('payment.waitingPassengerCash')}</Muted>
+      )}
       {notReceived && <Text style={styles.warn}>{t('tripEnd.notReceivedNote')}</Text>}
-      {confirmCash.error && <Text style={styles.error}>{errorMessage(confirmCash.error)}</Text>}
+      {error && <Text style={styles.error}>{errorMessage(error)}</Text>}
     </Card>
   );
 }

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { reverseGeocode, searchPlaces } from './geocode';
@@ -73,12 +74,31 @@ export function useIncomingBookings() {
   return useQuery({ queryKey: queryKeys.incoming, queryFn: bookingsApi.listIncoming });
 }
 
+/**
+ * Жолоочийн шинэ хүсэлтийг сонсоно: trips.pending_requests Realtime → дахин уншина.
+ * Realtime тасарвал pollMs тутам шалгана.
+ */
+export function useLiveIncomingBookings(pollMs = 15000) {
+  const query = useIncomingBookings();
+  const { refetch } = query;
+  useEffect(() => {
+    const unsubscribe = bookingsApi.subscribeIncoming(() => void refetch());
+    const id = setInterval(() => void refetch(), pollMs);
+    return () => {
+      unsubscribe();
+      clearInterval(id);
+    };
+  }, [refetch, pollMs]);
+  return query;
+}
+
 function useInvalidateBookings() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
       queryClient.invalidateQueries({ queryKey: ['booking'] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.incoming }),
     ]);
 }
 
@@ -95,6 +115,14 @@ export function useConfirmCash() {
   const invalidate = useInvalidateBookings();
   return useMutation({
     mutationFn: (paymentId: string) => paymentsApi.confirmCash(paymentId),
+    onSuccess: invalidate,
+  });
+}
+
+export function useMarkCashNotReceived() {
+  const invalidate = useInvalidateBookings();
+  return useMutation({
+    mutationFn: (paymentId: string) => paymentsApi.markCashNotReceived(paymentId),
     onSuccess: invalidate,
   });
 }

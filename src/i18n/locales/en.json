@@ -102,7 +102,8 @@
       "rejected": "Rejected",
       "picked_up": "Picked up",
       "completed": "Completed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "expired": "Expired"
     },
     "action": {
       "accepted": "Accept",
@@ -158,7 +159,9 @@
     "waitingPassengerCash": "The passenger hasn't registered a cash payment yet.",
     "paidOk": "Paid",
     "paidShort": "paid",
-    "qpayAfterAccept": "Pay with QPay after the driver accepts."
+    "qpayAfterAccept": "Pay with QPay after the driver accepts.",
+    "cashNotReceivedPassenger": "The driver marked the cash as not received. Please pay again.",
+    "payCashAgain": "Pay cash again"
   },
   "profile": {
     "title": "Profile",
@@ -173,7 +176,8 @@
       "both": "Both"
     },
     "save": "Save",
-    "saved": "Saved"
+    "saved": "Saved",
+    "licenseHint": "Only you can see your licence number."
   },
   "map": {
     "webTitle": "The map shows in the app",
@@ -190,7 +194,9 @@
     "sendTo": "Send request to {{name}}",
     "emptyTitle": "No matching drivers right now",
     "emptyText": "Try another time or search again later.",
-    "waitlist": "Waitlist (coming soon)"
+    "waitlist": "Waitlist (coming soon)",
+    "detour_one": "+{{count}} min",
+    "detour_other": "+{{count}} min"
   },
   "ride": {
     "requestTitle": "Send request",
@@ -225,7 +231,11 @@
     "setupTitle": "Add your vehicle and route first",
     "setupText": "Passengers can't find you without a route.",
     "routes": "Routes ({{count}})",
-    "vehicles": "Vehicles ({{count}})"
+    "vehicles": "Vehicles ({{count}})",
+    "detour_one": "+{{count}} min from your route",
+    "detour_other": "+{{count}} min from your route",
+    "pointsHidden": "Pickup and drop-off show after you accept.",
+    "onMap": "On the map"
   },
   "driverTrip": {
     "nextStop": "Next stop",

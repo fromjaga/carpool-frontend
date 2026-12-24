@@ -24,6 +24,9 @@ const delay = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
 const inMinutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
 const today = () => new Date().toISOString().slice(0, 10);
 
+/** Бэкендийн app_config.request_timeout_minutes (0006). */
+export const REQUEST_TIMEOUT_MIN = 10;
+
 const bookings: Booking[] = [
   {
     id: 'b1',
@@ -56,6 +59,10 @@ const bookings: Booking[] = [
     pickup_address: 'Зайсан',
     dropoff_address: 'Их дэлгүүр',
     created_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + REQUEST_TIMEOUT_MIN * 60_000).toISOString(),
+    extra_minutes: 4,
+    pickup_point: { latitude: 47.887, longitude: 106.915 },
+    dropoff_point: { latitude: 47.918, longitude: 106.917 },
     passenger_id: 'p2',
     payment_method: 'cash',
     payment_status: 'unpaid',
@@ -122,6 +129,7 @@ export const mockApi = {
         price: 3000,
         seats_available: 3,
         pickup_distance_m: 350,
+        extra_minutes: 3,
       },
       {
         ...base,
@@ -134,6 +142,7 @@ export const mockApi = {
         price: 2500,
         seats_available: 1,
         pickup_distance_m: 900,
+        extra_minutes: 7,
       },
     ];
   },
@@ -217,6 +226,7 @@ export const mockApi = {
 
   async getBooking(id: string): Promise<Booking | null> {
     await delay(150);
+    expireStale();
     const b = bookings.find((x) => x.id === id);
     // Mock: жолооч 5 секундын дараа зөвшөөрнө.
     if (b && b.status === 'requested' && b.passenger_id === 'u1') {
@@ -242,15 +252,54 @@ export const mockApi = {
     return ratedBookings.has(bookingId);
   },
 
+  /** trip_bookings-ийг дуурайна: хугацаа дууссаныг expired болгож, цэг/хаягийг accepted үед л өгнө. */
   async listIncomingBookings(): Promise<Booking[]> {
     await delay();
-    return bookings.filter((b) => b.trip?.driver_id === 'u1');
+    expireStale();
+    return bookings
+      .filter((b) => b.trip?.driver_id === 'u1')
+      .map((b) => {
+        const show = b.status === 'accepted' || b.status === 'picked_up';
+        return {
+          ...b,
+          expires_at: b.status === 'requested' ? b.expires_at : null,
+          pickup_address: show ? b.pickup_address : null,
+          dropoff_address: show ? b.dropoff_address : null,
+          pickup_point: show ? b.pickup_point : null,
+          dropoff_point: show ? b.dropoff_point : null,
+        };
+      });
   },
 
   async setBookingStatus(bookingId: string, status: Booking['status']): Promise<void> {
     await delay(150);
+    expireStale();
     const b = bookings.find((x) => x.id === bookingId);
-    if (b) b.status = status;
+    if (!b) return;
+    if (status === 'accepted' && b.status === 'expired') {
+      throw new Error('Хүсэлтийн хугацаа дууссан');
+    }
+    b.status = status;
+    // 0006: бэлэн захиалга accepted болоход pending бэлэн төлбөр автоматаар үүснэ.
+    if (
+      status === 'accepted' &&
+      b.payment_method === 'cash' &&
+      !b.payments.some((p) => p.status === 'pending' || p.status === 'paid')
+    ) {
+      b.payments.push(newPayment(b, 'cash'));
+      b.payment_status = 'pending';
+    }
+  },
+
+  async markCashNotReceived(paymentId: string): Promise<void> {
+    await delay(150);
+    for (const b of bookings) {
+      const p = b.payments.find((x) => x.id === paymentId);
+      if (p && p.status === 'pending') {
+        p.status = 'failed';
+        b.payment_status = 'unpaid';
+      }
+    }
   },
 
   async createPayment(bookingId: string, method: PaymentMethod): Promise<Payment> {
@@ -261,14 +310,7 @@ export const mockApi = {
     b.payments.forEach((p) => {
       if (p.status === 'pending') p.status = 'cancelled';
     });
-    const payment: Payment = {
-      id: `pay${Date.now()}`,
-      amount: b.price,
-      method,
-      status: 'pending',
-      paid_at: null,
-      created_at: new Date().toISOString(),
-    };
+    const payment = newPayment(b, method);
     b.payments.push(payment);
     b.payment_method = method;
     b.payment_status = 'pending';
@@ -318,6 +360,7 @@ export const mockApi = {
     if (input.fullName !== undefined) profile.full_name = input.fullName;
     if (input.phone !== undefined) profile.phone = input.phone;
     if (input.role !== undefined) profile.role = input.role;
+    if (input.driverLicenseNo !== undefined) profile.driver_license_no = input.driverLicenseNo;
     return { ...profile };
   },
 
@@ -326,3 +369,25 @@ export const mockApi = {
     return { full_name: 'Бат', phone: '99001122', email: 'bat@example.com' };
   },
 };
+
+function newPayment(b: Booking, method: PaymentMethod): Payment {
+  return {
+    id: `pay${Date.now()}${Math.floor(Math.random() * 1000)}`,
+    amount: b.price,
+    method,
+    status: 'pending',
+    paid_at: null,
+    created_at: new Date().toISOString(),
+  };
+}
+
+/** pg_cron-ийг дуурайна: хариугүй хүсэлт хугацаа дуусахад expired. */
+function expireStale() {
+  const now = Date.now();
+  for (const b of bookings) {
+    const exp = b.expires_at
+      ? new Date(b.expires_at).getTime()
+      : new Date(b.created_at).getTime() + REQUEST_TIMEOUT_MIN * 60_000;
+    if (b.status === 'requested' && exp <= now) b.status = 'expired';
+  }
+}

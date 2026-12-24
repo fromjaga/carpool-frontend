@@ -26,6 +26,16 @@ export function useCountdown(startIso: string | undefined, durationSec: number):
 export const formatMmSs = (sec: number) =>
   `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
-/** Дизайны шийдвэр: хүсэлтийн хугацаа. */
-export const PASSENGER_REQUEST_SEC = 120;
-export const DRIVER_REQUEST_SEC = 45;
+/**
+ * Хүсэлтийн хугацааг бэкенд шийднэ (0006: 10 мин, дараа нь expired).
+ * Жолоочид trip_bookings.expires_at ирнэ; зорчигчид created_at + энэ хугацаа.
+ */
+export const REQUEST_TIMEOUT_SEC = 10 * 60;
+
+/** expires_at хүртэл үлдсэн секунд (null бол created_at + REQUEST_TIMEOUT_SEC). */
+export function useExpiryCountdown(createdAt: string, expiresAt?: string | null): number {
+  const start = expiresAt
+    ? new Date(new Date(expiresAt).getTime() - REQUEST_TIMEOUT_SEC * 1000).toISOString()
+    : createdAt;
+  return useCountdown(start, REQUEST_TIMEOUT_SEC);
+}

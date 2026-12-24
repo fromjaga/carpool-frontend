@@ -102,6 +102,8 @@ export interface RideMatch {
   seats_available: number;
   pickup_distance_m: number;
   dropoff_distance_m: number;
+  /** 0006: жолоочийн маршрутаас нэмэгдэх минут ("+N мин"). */
+  extra_minutes?: number | null;
 }
 
 export interface RideSearchInput {
@@ -123,7 +125,7 @@ export interface RequestBookingInput {
 }
 
 export type BookingStatus =
-  'requested' | 'accepted' | 'rejected' | 'picked_up' | 'completed' | 'cancelled';
+  'requested' | 'accepted' | 'rejected' | 'picked_up' | 'completed' | 'cancelled' | 'expired';
 
 export type TripStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
 
@@ -161,6 +163,33 @@ export interface Booking {
   payments: Payment[];
   /** Жолоочид харагдах зорчигчийн нэр, үнэлгээ. */
   passenger: PersonSummary | null;
+  /** trip_bookings (жолооч): хүсэлт хүчинтэй хугацаа, маршрутаас нэмэгдэх минут, цэгүүд. */
+  expires_at?: string | null;
+  extra_minutes?: number | null;
+  pickup_point?: Coordinates | null;
+  dropoff_point?: Coordinates | null;
+}
+
+/** trip_bookings RPC-ийн мөр (0006). Цэг, хаяг нь зөвхөн accepted/picked_up үед. */
+export interface TripBookingRow {
+  booking_id: string;
+  passenger_id: string;
+  passenger_name: string | null;
+  passenger_rating: number | null;
+  seats: number;
+  price: number;
+  status: BookingStatus;
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  created_at: string;
+  expires_at: string | null;
+  extra_minutes: number | null;
+  pickup_lat: number | null;
+  pickup_lng: number | null;
+  dropoff_lat: number | null;
+  dropoff_lng: number | null;
+  pickup_address: string | null;
+  dropoff_address: string | null;
 }
 
 export interface PersonSummary {
@@ -180,11 +209,9 @@ export interface BookingTrip {
 
 const BOOKING_BASE =
   'id, passenger_id, status, seats, price, pickup_address, dropoff_address, created_at, payment_method, payment_status, payments(id, amount, method, status, paid_at, created_at), passenger:profiles!bookings_passenger_id_fkey(full_name, rating_avg)';
-const TRIP_FIELDS =
+export const TRIP_FIELDS =
   'id, route_id, depart_at, status, driver_id, driver:profiles(full_name, rating_avg), vehicle:vehicles(make, model, color, plate_number)';
 export const BOOKING_COLUMNS = `${BOOKING_BASE}, trip:trips(${TRIP_FIELDS})`;
-/** Жолоочид: зөвхөн өөрийн аяллын захиалгууд (inner join-оор шүүнэ). */
-export const DRIVER_BOOKING_COLUMNS = `${BOOKING_BASE}, trip:trips!inner(${TRIP_FIELDS})`;
 
 export interface CreateRatingInput {
   bookingId: string;
@@ -218,12 +245,14 @@ export const isMockQpay = (invoice: Pick<QpayInvoice, 'qr_text'>) =>
 export interface MyProfile extends Profile {
   phone: string | null;
   email: string | null;
+  driver_license_no?: string | null;
 }
 
 export interface UpdateProfileInput {
   fullName?: string;
   phone?: string;
   role?: UserRole;
+  driverLicenseNo?: string;
 }
 
 export interface BookingContact {

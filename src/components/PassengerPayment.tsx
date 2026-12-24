@@ -1,5 +1,4 @@
 import * as Linking from 'expo-linking';
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -19,7 +18,7 @@ const PAYABLE = ['accepted', 'picked_up', 'completed'];
 
 /**
  * Зорчигчийн төлбөр.
- * Бэлэн: захиалга зөвшөөрөгдмөгц pending бэлэн төлбөр үүсгэнэ → жолооч баталгаажуулна.
+ * Бэлэн: зөвшөөрөгдмөгц бэкенд pending төлбөр үүсгэнэ → жолооч авсан/аваагүй тэмдэглэнэ.
  * QPay: нэхэмжлэх (QR, банкны апп) → 5 сек тутам шалгана.
  */
 export function PassengerPayment({ booking }: { booking: Booking }) {
@@ -34,20 +33,9 @@ export function PassengerPayment({ booking }: { booking: Booking }) {
   const payable = PAYABLE.includes(booking.status);
   const pendingCash = booking.payments.find((p) => p.method === 'cash' && p.status === 'pending');
 
-  // Бэлэн: зөвшөөрөгдмөгц нэг удаа pending төлбөр үүсгэнэ (жолооч баталгаажуулах боломжтой болно).
-  const cashCreated = useRef(false);
-  useEffect(() => {
-    if (
-      payable &&
-      !paid &&
-      booking.payment_method === 'cash' &&
-      !pendingCash &&
-      !cashCreated.current
-    ) {
-      cashCreated.current = true;
-      createPayment.mutate({ bookingId: booking.id, method: 'cash' });
-    }
-  }, [payable, paid, booking.payment_method, booking.id, pendingCash, createPayment]);
+  // 0006: бэлэн захиалга accepted болоход pending төлбөрийг бэкенд өөрөө үүсгэнэ.
+  const lastCash = booking.payments.filter((p) => p.method === 'cash').at(-1);
+  const cashFailed = !pendingCash && lastCash?.status === 'failed';
 
   if (paid) {
     const method =
@@ -70,7 +58,27 @@ export function PassengerPayment({ booking }: { booking: Booking }) {
           <Text style={styles.label}>{t('payment.label')}</Text>
           <Pill tone="warning" label={t('payment.method.cash')} />
         </View>
-        <Muted>{t('payment.payDriverCash', { amount: booking.price })}</Muted>
+        {cashFailed ? (
+          <>
+            <Text style={styles.error}>{t('payment.cashNotReceivedPassenger')}</Text>
+            <Button
+              title={t('payment.payCashAgain')}
+              disabled={createPayment.isPending}
+              onPress={() => createPayment.mutate({ bookingId: booking.id, method: 'cash' })}
+            />
+            <Button
+              variant="secondary"
+              title={t('payment.payQpay', { amount: booking.price })}
+              disabled={createInvoice.isPending}
+              onPress={() => createInvoice.mutate(booking.id)}
+            />
+          </>
+        ) : (
+          <Muted>{t('payment.payDriverCash', { amount: booking.price })}</Muted>
+        )}
+        {createPayment.error && (
+          <Text style={styles.error}>{errorMessage(createPayment.error)}</Text>
+        )}
       </Card>
     );
   }

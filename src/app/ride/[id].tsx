@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -15,7 +15,7 @@ import { Avatar } from '@/components/Avatar';
 import { MapWithPanel } from '@/components/MapWithPanel';
 import { PassengerPayment } from '@/components/PassengerPayment';
 import { Button, Card, Input, Muted, Pill, ProgressBar, Stars, Title } from '@/components/ui';
-import { formatMmSs, PASSENGER_REQUEST_SEC, useCountdown } from '@/hooks/useCountdown';
+import { formatMmSs, REQUEST_TIMEOUT_SEC, useExpiryCountdown } from '@/hooks/useCountdown';
 import { formatTime } from '@/lib/format';
 import { useRideStore } from '@/store/ride';
 import { colors, font, spacing } from '@/theme';
@@ -58,25 +58,16 @@ function RideState({ booking }: { booking: Booking }) {
 /** 4. Хүлээх — шар pill тоолуур, progress bar, Цуцлах. Хугацаа дуусвал автоматаар цуцална. */
 function Waiting({ booking }: { booking: Booking }) {
   const { t } = useTranslation();
-  const remaining = useCountdown(booking.created_at, PASSENGER_REQUEST_SEC);
+  // 0006: хариугүй хүсэлтийг бэкенд 10 минутын дараа expired болгоно → NotAccepted.
+  const remaining = useExpiryCountdown(booking.created_at, booking.expires_at);
   const setStatus = useSetBookingStatus();
-  const exclude = useRideStore((s) => s.exclude);
-  const expiredHandled = useRef(false);
-
-  useEffect(() => {
-    if (remaining === 0 && !expiredHandled.current) {
-      expiredHandled.current = true;
-      if (booking.trip) exclude(booking.trip.route_id);
-      setStatus.mutate({ bookingId: booking.id, status: 'cancelled' });
-    }
-  }, [remaining, booking, exclude, setStatus]);
 
   return (
     <MapWithPanel>
       <ScrollView contentContainerStyle={styles.panel}>
         <Title>{t('ride.waitingTitle', { name: booking.trip?.driver?.full_name ?? '' })}</Title>
         <Pill tone="warning" label={`⏱ ${formatMmSs(remaining)}`} />
-        <ProgressBar value={remaining / PASSENGER_REQUEST_SEC} />
+        <ProgressBar value={remaining / REQUEST_TIMEOUT_SEC} />
         <Muted>{t('ride.waitingText')}</Muted>
         <TripSummary booking={booking} />
         <Button
@@ -84,7 +75,6 @@ function Waiting({ booking }: { booking: Booking }) {
           title={t('booking.cancel')}
           disabled={setStatus.isPending}
           onPress={() => {
-            expiredHandled.current = true;
             setStatus.mutate(
               { bookingId: booking.id, status: 'cancelled' },
               { onSuccess: () => router.replace('/passenger') },

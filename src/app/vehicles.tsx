@@ -3,28 +3,35 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { useCreateVehicle, useMyVehicles } from '@/api/queries';
+import { useCreateVehicle, useMyProfile, useMyVehicles, useUpdateProfile } from '@/api/queries';
 import { Button, Input, Title } from '@/components/ui';
 import { colors, spacing } from '@/theme';
+import { errorMessage } from '@/lib/errorMessage';
 
 // Машин бүртгэх: улсын дугаар, суудал заавал; марк, загвар, өнгө заавал биш.
 export default function VehiclesScreen() {
   const { t } = useTranslation();
   const vehicles = useMyVehicles();
   const createVehicle = useCreateVehicle();
+  const profile = useMyProfile();
+  const updateProfile = useUpdateProfile();
   const [plate, setPlate] = useState('');
   const [make, setMake] = useState('');
   const [model, setModel] = useState('');
   const [color, setColor] = useState('');
   const [seats, setSeats] = useState('4');
-  // TODO(backend): жолооны үнэмлэхний дугаар хадгалах талбар алга — одоогоор илгээхгүй.
-  const [license, setLicense] = useState('');
+  // Жолооны үнэмлэх: profiles.driver_license_no (update_my_profile, зөвхөн өөрөө харна).
+  const [licenseInput, setLicense] = useState<string | null>(null);
+  const savedLicense = profile.data?.driver_license_no ?? '';
+  const license = licenseInput ?? savedLicense;
 
   const seatsNum = Number(seats);
   const valid =
     plate.trim().length >= 4 && Number.isInteger(seatsNum) && seatsNum >= 1 && seatsNum <= 8;
 
-  const onSave = () =>
+  const onSave = () => {
+    const lic = license.trim().toUpperCase();
+    if (lic && lic !== savedLicense) updateProfile.mutate({ driverLicenseNo: lic });
     createVehicle.mutate(
       {
         plate_number: plate.trim().toUpperCase(),
@@ -42,6 +49,7 @@ export default function VehiclesScreen() {
         },
       },
     );
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.root} keyboardShouldPersistTaps="handled">
@@ -86,7 +94,11 @@ export default function VehiclesScreen() {
             onPress={onSave}
             disabled={!valid || createVehicle.isPending}
           />
-          {createVehicle.isError && <Text style={styles.error}>{t('common.error')}</Text>}
+          {(createVehicle.error ?? updateProfile.error) && (
+            <Text style={styles.error}>
+              {errorMessage(createVehicle.error ?? updateProfile.error)}
+            </Text>
+          )}
         </View>
       </View>
     </ScrollView>

@@ -1,10 +1,10 @@
 import { Link, router } from 'expo-router';
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
-  useIncomingBookings,
+  useLiveIncomingBookings,
   useMyRoutes,
   useMyVehicles,
   useSetBookingStatus,
@@ -13,27 +13,20 @@ import type { Booking } from '@/api/types';
 import { Avatar } from '@/components/Avatar';
 import { MapWithPanel } from '@/components/MapWithPanel';
 import { Button, Card, Muted, Pill, ProgressBar } from '@/components/ui';
-import { DRIVER_REQUEST_SEC, formatMmSs, useCountdown } from '@/hooks/useCountdown';
+import { REQUEST_TIMEOUT_SEC, formatMmSs, useExpiryCountdown } from '@/hooks/useCountdown';
 import { formatTime } from '@/lib/format';
 import { colors, font, radius, spacing } from '@/theme';
 import { errorMessage } from '@/lib/errorMessage';
 
-const isFresh = (b: Booking) =>
-  Date.now() - new Date(b.created_at).getTime() < DRIVER_REQUEST_SEC * 1000;
+const isFresh = (b: Booking) => !b.expires_at || new Date(b.expires_at).getTime() > Date.now();
 
 // Жолооч онлайн: газрын зураг, шинэ хүсэлтийн sheet (0:45), дараагийн зогсоолууд.
 export default function DriverOnline() {
   const { t } = useTranslation();
-  const incoming = useIncomingBookings();
+  // Шинэ хүсэлт: trips.pending_requests Realtime + 15 сек тутам шалгана.
+  const incoming = useLiveIncomingBookings();
   const vehicles = useMyVehicles();
   const routes = useMyRoutes();
-
-  // Ирж буй хүсэлтийг 5 секунд тутам шалгана (Realtime дараа нь).
-  const { refetch } = incoming;
-  useEffect(() => {
-    const id = setInterval(() => void refetch(), 5000);
-    return () => clearInterval(id);
-  }, [refetch]);
 
   const all = incoming.data ?? [];
   const requests = all.filter((b) => b.status === 'requested' && isFresh(b));
@@ -76,22 +69,11 @@ export default function DriverOnline() {
 /** 3. Шинэ хүсэлтийн sheet: тоолуур 0:45, зорчигч + үнэлгээ, тосох/буулгах, Хүлээж авах · үнэ. */
 function RequestSheet({ booking, more }: { booking: Booking; more: number }) {
   const { t } = useTranslation();
-  const remaining = useCountdown(booking.created_at, DRIVER_REQUEST_SEC);
+  const remaining = useExpiryCountdown(booking.created_at, booking.expires_at);
   const setStatus = useSetBookingStatus();
-  const handled = useRef(false);
-
-  // Хариугүй 0:45 өнгөрвөл татгалзсанд тооцно → зорчигчид дараагийн жолооч санал болгогдоно.
-  useEffect(() => {
-    if (remaining === 0 && !handled.current) {
-      handled.current = true;
-      setStatus.mutate({ bookingId: booking.id, status: 'rejected' });
-    }
-  }, [remaining, booking.id, setStatus]);
-
-  const act = (status: 'accepted' | 'rejected') => {
-    handled.current = true;
+  const act = (status: 'accepted' | 'rejected') =>
     setStatus.mutate({ bookingId: booking.id, status });
-  };
+  const expired = remaining === 0;
 
   return (
     <Card style={styles.sheet}>
@@ -99,7 +81,7 @@ function RequestSheet({ booking, more }: { booking: Booking; more: number }) {
         <Text style={styles.sheetTitle}>{t('driverOnline.newRequest')}</Text>
         <Pill tone="warning" label={`⏱ ${formatMmSs(remaining)}`} />
       </View>
-      <ProgressBar value={remaining / DRIVER_REQUEST_SEC} />
+      <ProgressBar value={remaining / REQUEST_TIMEOUT_SEC} />
       <View style={styles.row}>
         <Avatar name={booking.passenger?.full_name} />
         <View style={styles.flex}>
@@ -111,20 +93,36 @@ function RequestSheet({ booking, more }: { booking: Booking; more: number }) {
           </Text>
         </View>
       </View>
-      <Text style={styles.route}>● {booking.pickup_address ?? '—'}</Text>
-      <Text style={styles.route}>◆ {booking.dropoff_address ?? '—'}</Text>
+      {booking.extra_minutes != null && (
+        <Pill tone="neutral" label={t('driverOnline.detour', { count: booking.extra_minutes })} />
+      )}
+      {/* 0006: тосох/буулгах цэг зөвхөн хүлээж авсны дараа харагдана. */}
+      {booking.pickup_address || booking.pickup_point ? (
+        <>
+          <Text style={styles.route}>● {booking.pickup_address ?? t('driverOnline.onMap')}</Text>
+          <Text style={styles.route}>◆ {booking.dropoff_address ?? t('driverOnline.onMap')}</Text>
+        </>
+      ) : (
+        <Muted>{t('driverOnline.pointsHidden')}</Muted>
+      )}
       {booking.trip && <Muted>{formatTime(booking.trip.depart_at)}</Muted>}
-      <Button
-        title={t('driverOnline.accept', { price: booking.price })}
-        disabled={setStatus.isPending}
-        onPress={() => act('accepted')}
-      />
-      <Button
-        variant="secondary"
-        title={t('driverOnline.reject')}
-        disabled={setStatus.isPending}
-        onPress={() => act('rejected')}
-      />
+      {expired ? (
+        <Pill tone="warning" label={t('booking.status.expired')} />
+      ) : (
+        <>
+          <Button
+            title={t('driverOnline.accept', { price: booking.price })}
+            disabled={setStatus.isPending}
+            onPress={() => act('accepted')}
+          />
+          <Button
+            variant="secondary"
+            title={t('driverOnline.reject')}
+            disabled={setStatus.isPending}
+            onPress={() => act('rejected')}
+          />
+        </>
+      )}
       {more > 0 && <Muted>{t('driverOnline.more', { count: more })}</Muted>}
       {setStatus.error && <Text style={styles.error}>{errorMessage(setStatus.error)}</Text>}
     </Card>
